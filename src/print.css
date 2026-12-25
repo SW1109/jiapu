@@ -50,8 +50,14 @@
   width: min(1160px, calc(100% - 32px));
 }
 .printCover {
+  display: block;
+  height: auto;
+  padding: 0 0 20px;
+  gap: 0;
+  position: static;
+  z-index: auto;
+  background: none;
   text-align: center;
-  padding-bottom: 20px;
   border-bottom: 2px solid var(--line);
   margin-bottom: 24px;
 }

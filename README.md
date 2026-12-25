@@ -14,13 +14,15 @@
 </p>
 
 <p>
+  <a href="#界面预览">界面预览</a> ·
   <a href="#核心特性">核心特性</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#系统架构">系统架构</a> ·
   <a href="#数据导入与格式">数据导入与格式</a> ·
   <a href="#隐私与安全">隐私与安全</a> ·
   <a href="#部署与运维">部署与运维</a> ·
-  <a href="#开发与测试">开发与测试</a>
+  <a href="#开发与测试">开发与测试</a> ·
+  <a href="#反馈与交流">反馈交流</a>
 </p>
 
 </div>
@@ -34,6 +36,26 @@
 **在线族谱**坚持第一性原理：所有世系、照片、地志与原谱 PDF **仅存放在你自己的电脑或私有服务器上**，以 Node.js 24 内置 SQLite 单库维护完整版本快照，用一份浏览器界面同时解决 **「竖排古谱提取 → 原页同屏校对 → 多维世系查询 → 脱敏共享协作 → 分卷打印成书」** 的全流程需求。
 
 > 内置**水墨、星图、暗色**三套东方主题与统一视觉表单，支持桌面宽屏与手机自适应阅读，无需配置外部数据库、对象存储或云端 OCR 接口。
+
+---
+
+## 界面预览
+
+> 以下截图均基于 100% 虚构的演示宗谱《清河林氏宗谱》自动渲染生成，不含任何真实个人或家族数据。
+
+<p align="center">
+  <img src="docs/screenshots/01-home-ink.png" alt="水墨主题首页 · 电子线装卷首总览与简介" width="96%" />
+  <br />
+  <sub>水墨主题 · 卷首总览（电子线装封面、三段式简介、地志/纪传/大事记入口与待审纠错角标）</sub>
+</p>
+
+| 星图主题 · 世系树 | 暗色主题 · 双视角扇形谱 |
+| :---: | :---: |
+| <img src="docs/screenshots/02-tree-sky.png" alt="星图主题世系树" width="100%" /><br /><sub>含配偶摘要、支系切换与缩放导航</sub> | <img src="docs/screenshots/03-fan-dark.png" alt="暗色主题扇形谱" width="100%" /><br /><sub>支持后代谱 / 先祖谱、按人数 / 同辈均分</sub> |
+
+| 离线迁徙地图（Natural Earth 底图） | A4 分卷可打印谱书 |
+| :---: | :---: |
+| <img src="docs/screenshots/04-migration-map.png" alt="离线迁徙地图" width="100%" /><br /><sub>迁徙、分迁、联修连线与原页关联</sub> | <img src="docs/screenshots/05-print-book.png" alt="A4 分卷可打印谱书预览" width="100%" /><br /><sub>支持按房支与世代区间分卷、打印前自动脱敏</sub> |
 
 ---
 
@@ -269,3 +291,13 @@ jiapu/
   - 基于 [StPageFlip](https://github.com/Nodlik/StPageFlip)（`page-flip 2.0.7`）翻页几何定制 Canvas 真实 PDF 双页翻书（见[翻书组件许可证](public/page-flip-LICENSE.txt)）
   - 地理底图采用 [Natural Earth](public/atlas-sources.txt) 离线数据，PDF 渲染与离线中文 OCR 分别由 `pdfjs-dist` 与 `tesseract.js` 提供
 - 背景插画：水墨、晨光与暗色山水背景由 `scripts/landscape.py`、`scripts/daylight.py` 与 `scripts/dusk.py` 离线生成，启动运行无需 Python 环境
+
+---
+
+## 反馈与交流
+
+欢迎在使用、古谱解析适配或私有部署过程中提出建议与问题（提交前请务必脱敏，**勿上传真实族谱数据或密码**）：
+
+- **缺陷反馈**：前往 [Issues · 问题反馈](https://github.com/SW1109/jiapu/issues/new?template=bug-report.md)
+- **功能建议**：前往 [Issues · 功能建议](https://github.com/SW1109/jiapu/issues/new?template=feature-request.md)
+- **使用交流**：前往 [Discussions 讨论区](https://github.com/SW1109/jiapu/discussions)
