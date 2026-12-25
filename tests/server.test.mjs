@@ -361,4 +361,104 @@ test('隔离库验证版本冲突、授权、只读和历史访问限制', async
     ).status,
     429,
   )
+
+  // 验证浏览器/微信访问首页跳转至中式登录页、签名 Cookie 会话、HTTPS Secure 标记、防爆破与退出
+  const htmlRedirect = await fetch(guest + '/', {
+    redirect: 'manual',
+    headers: { Accept: 'text/html,application/xhtml+xml' },
+  })
+  assert.equal(htmlRedirect.status, 302)
+  assert.equal(htmlRedirect.headers.get('location'), '/login')
+
+  const loginPageRes = await fetch(guest + '/login')
+  assert.equal(loginPageRes.status, 200)
+  assert.equal(loginPageRes.headers.get('www-authenticate'), null)
+  const loginHtml = await loginPageRes.text()
+  assert.match(loginHtml, /在线族谱/)
+  assert.match(loginHtml, /管理修谱/)
+  assert.match(loginHtml, /其他账号/)
+
+  const loginJsRes = await fetch(guest + '/login.js')
+  assert.equal(loginJsRes.status, 200)
+  assert.match(loginJsRes.headers.get('content-type') || '', /javascript/)
+
+  const cookieFrom = (res) => (res.headers.get('set-cookie') || '').split(';')[0]
+  const adminLoginRes = await fetch(guest + '/api/login', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-real-ip': '203.0.113.30',
+      'x-forwarded-proto': 'https',
+    },
+    body: JSON.stringify({ username: 'admin', password: admin }),
+  })
+  assert.equal(adminLoginRes.status, 200)
+  const adminSetCookie = adminLoginRes.headers.get('set-cookie') || ''
+  assert.match(adminSetCookie, /HttpOnly/)
+  assert.match(adminSetCookie, /SameSite=Lax/)
+  assert.match(adminSetCookie, /Secure/)
+  const adminCookie = cookieFrom(adminLoginRes)
+  const adminCookieBook = await (
+    await fetch(guest + '/api/book', { headers: { Cookie: adminCookie } })
+  ).json()
+  assert.equal(adminCookieBook.readOnly, false)
+  assert.equal(adminCookieBook.authEnabled, true)
+  assert.equal((await fetch(guest + '/api/history', { headers: { Cookie: adminCookie } })).status, 200)
+
+  const viewerLoginRes = await fetch(guest + '/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-real-ip': '203.0.113.31' },
+    body: JSON.stringify({ username: '访客', password: pass }),
+  })
+  assert.equal(viewerLoginRes.status, 200)
+  const viewerCookie = cookieFrom(viewerLoginRes)
+  const viewerCookieBook = await (
+    await fetch(guest + '/api/book', { headers: { Cookie: viewerCookie } })
+  ).json()
+  assert.equal(viewerCookieBook.readOnly, true)
+  assert.equal(viewerCookieBook.canSuggest, false)
+  assert.equal((await fetch(guest + '/api/history', { headers: { Cookie: viewerCookie } })).status, 403)
+
+  // 单密码模式：不传 username 默认以 family 登录
+  const singleLoginRes = await fetch(readonly + '/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-real-ip': '203.0.113.32' },
+    body: JSON.stringify({ password: pass }),
+  })
+  assert.equal(singleLoginRes.status, 200)
+  const singleCookie = cookieFrom(singleLoginRes)
+  const singleBook = await (
+    await fetch(readonly + '/api/book', { headers: { Cookie: singleCookie } })
+  ).json()
+  assert.equal(singleBook.readOnly, true)
+
+  // 表单登录防爆破锁定：连续错 5 次后第 6 次正确密码也返回 429
+  for (let i = 0; i < 5; i++) {
+    assert.equal(
+      (
+        await fetch(guest + '/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-real-ip': '203.0.113.33' },
+          body: JSON.stringify({ username: 'family', password: 'wrong' }),
+        })
+      ).status,
+      401,
+    )
+  }
+  assert.equal(
+    (
+      await fetch(guest + '/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-real-ip': '203.0.113.33' },
+        body: JSON.stringify({ username: 'family', password: pass }),
+      })
+    ).status,
+    429,
+  )
+
+  // 退出登录清除 Cookie
+  const logoutRes = await fetch(guest + '/api/logout', { method: 'POST' })
+  assert.equal(logoutRes.status, 200)
+  assert.match(logoutRes.headers.get('set-cookie') || '', /Max-Age=0/)
+  assert.equal((await fetch(guest + '/api/book', { headers: { Cookie: 'jiapu_session=tampered.sig' } })).status, 401)
 })

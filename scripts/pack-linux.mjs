@@ -44,6 +44,7 @@ try {
     'server.mjs',
     'src/model.mjs',
     'src/privacy.mjs',
+    'src/login-page.mjs',
     'src/book.mjs',
     'src/archive.mjs',
     'src/relations.mjs',

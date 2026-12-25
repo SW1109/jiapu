@@ -12,10 +12,11 @@ import {
 } from 'node:fs'
 import { resolve, extname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { validate } from './src/model.mjs'
 import { parseBook, itemsOf } from './src/book.mjs'
 import { sanitizeBookForReadOnly } from './src/privacy.mjs'
+import { renderLoginPage, renderLoginScript } from './src/login-page.mjs'
 
 const here = fileURLToPath(new URL('.', import.meta.url)),
   root = resolve(here, 'dist'),
@@ -208,6 +209,88 @@ if (process.argv[2] === '--import') {
       (!VIEWER_NAME || !VIEWER_PASSWORD || VIEWER_NAME.includes(':') || ['admin', 'family'].includes(VIEWER_NAME)))
     throw Error('请设置独立的只读账号和密码')
   const viewer = dual && VIEWER_NAME && login(VIEWER_NAME, VIEWER_PASSWORD)
+  const admin = dual && !forceReadOnly && login('admin', adminPassword)
+  const sessionCookieName = 'jiapu_session'
+  const sessionTtlMs = 30 * 24 * 60 * 60 * 1000
+  const sessionSecret = password
+    ? createHash('sha256')
+        .update('jiapu-session-v1:' + [password, adminPassword || '', VIEWER_NAME || '', VIEWER_PASSWORD || ''].join('\0'))
+        .digest()
+    : null
+  const matchRoleByHash = (credentials) => {
+    if (admin && timingSafeEqual(credentials, admin)) return 'admin'
+    if (family && timingSafeEqual(credentials, family)) return 'family'
+    if (viewer && timingSafeEqual(credentials, viewer)) return 'viewer'
+    return null
+  }
+  const matchCredentials = (username, secret) =>
+    matchRoleByHash(login(String(username || ''), String(secret || '')))
+  const roleAllowed = (role) =>
+    (role === 'admin' && Boolean(admin)) ||
+    (role === 'family' && Boolean(family)) ||
+    (role === 'viewer' && Boolean(viewer))
+  const signSession = (role) => {
+    const payload = Buffer.from(JSON.stringify({ r: role, e: Date.now() + sessionTtlMs })).toString('base64url')
+    const sig = createHmac('sha256', sessionSecret).update(payload).digest('base64url')
+    return payload + '.' + sig
+  }
+  const parseCookie = (header, name) => {
+    if (typeof header !== 'string') return ''
+    for (const part of header.split(';')) {
+      const idx = part.indexOf('=')
+      if (idx <= 0) continue
+      if (part.slice(0, idx).trim() === name) return part.slice(idx + 1).trim()
+    }
+    return ''
+  }
+  const verifySession = (req) => {
+    if (!sessionSecret) return null
+    const raw = parseCookie(req.headers.cookie, sessionCookieName)
+    if (!raw) return null
+    const dot = raw.indexOf('.')
+    if (dot <= 0) return null
+    const payload = raw.slice(0, dot)
+    const sig = raw.slice(dot + 1)
+    const expected = createHmac('sha256', sessionSecret).update(payload).digest('base64url')
+    const a = Buffer.from(sig)
+    const b = Buffer.from(expected)
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return null
+    try {
+      const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
+      if (!parsed || typeof parsed.e !== 'number' || parsed.e <= Date.now()) return null
+      return roleAllowed(parsed.r) ? parsed.r : null
+    } catch {
+      return null
+    }
+  }
+  const isSecureRequest = (req) =>
+    Boolean(req.socket.encrypted) ||
+    String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase() === 'https'
+  const setSessionCookie = (res, req, value, maxAgeSeconds) => {
+    const parts = [
+      `${sessionCookieName}=${value}`,
+      'HttpOnly',
+      'Path=/',
+      'SameSite=Lax',
+      `Max-Age=${maxAgeSeconds}`,
+    ]
+    if (isSecureRequest(req)) parts.push('Secure')
+    res.setHeader('Set-Cookie', parts.join('; '))
+  }
+  const readRawBody = async (req, limit) => {
+    let size = 0
+    const parts = []
+    for await (const part of req) {
+      size += part.length
+      if (size > limit) {
+        const err = Error('请求过大')
+        err.status = 413
+        throw err
+      }
+      parts.push(part)
+    }
+    return Buffer.concat(parts).toString('utf8')
+  }
   const failures = new Map()
   const windowMs = 10 * 60 * 1000
   const basicUsername = (authHeader) => {
@@ -221,6 +304,17 @@ if (process.argv[2] === '--import') {
       return '_invalid'
     }
   }
+  const checkLocked = (ip, username, now) => {
+    const userKey = ip + ':u:' + (username || '_invalid').slice(0, 80)
+    const ipKey = ip + ':*'
+    const userEntry = failures.get(userKey)
+    const ipEntry = failures.get(ipKey)
+    const userLocked = userEntry?.until > now && userEntry.count >= 5
+    const ipLocked = ipEntry?.until > now && ipEntry.count >= 20
+    if (!userLocked && !ipLocked) return { locked: false, userKey, ipKey, retryAfter: 0 }
+    const until = Math.max(userLocked ? userEntry.until : 0, ipLocked ? ipEntry.until : 0)
+    return { locked: true, userKey, ipKey, retryAfter: Math.ceil((until - now) / 1000) }
+  }
   const recordFailure = (key, now) => {
     if (failures.size > maxTrackEntries) pruneMap(failures, (entry) => entry.until <= now)
     let entry = failures.get(key)
@@ -233,7 +327,6 @@ if (process.argv[2] === '--import') {
       const now = Date.now()
       pruneMap(failures, (entry) => entry.until <= now)
     }, windowMs).unref()
-  const admin = dual && !forceReadOnly && login('admin', adminPassword)
   createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader(
@@ -245,41 +338,14 @@ if (process.argv[2] === '--import') {
       res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' })
       res.end(JSON.stringify(obj))
     }
+    const sendHtml = (html, code = 200) => {
+      res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8' })
+      res.end(html)
+    }
     try {
       const url = new URL(req.url, 'http://localhost')
       if (!password && !['localhost', '127.0.0.1'].includes(req.headers.host?.split(':')[0]))
         return send('无权访问', 403)
-      const credentials = hash(req.headers.authorization || '')
-      const isAdmin = admin && timingSafeEqual(credentials, admin)
-      const readOnly = forceReadOnly || (dual && !isAdmin)
-      const isViewer = viewer && timingSafeEqual(credentials, viewer)
-      const canSuggest = !forceReadOnly && !isViewer
-      const needsLogin = password && !isAdmin && !timingSafeEqual(credentials, family)
-      if (password && req.headers.authorization) {
-        // 先校验锁定状态再放行认证，避免正确密码绕过防爆破冷却；仅信任本机反向代理传入的客户端地址。
-        const ip = clientIp(req)
-        const userKey = ip + ':u:' + basicUsername(req.headers.authorization)
-        const ipKey = ip + ':*'
-        const now = Date.now()
-        const userEntry = failures.get(userKey)
-        const ipEntry = failures.get(ipKey)
-        const userLocked = userEntry?.until > now && userEntry.count >= 5
-        const ipLocked = ipEntry?.until > now && ipEntry.count >= 20
-        if (userLocked || ipLocked) {
-          const until = Math.max(userLocked ? userEntry.until : 0, ipLocked ? ipEntry.until : 0)
-          res.setHeader('Retry-After', Math.ceil((until - now) / 1000))
-          return send('登录失败次数过多，请稍后再试', 429)
-        }
-        if (!needsLogin || isViewer) failures.delete(userKey)
-        else {
-          recordFailure(userKey, now)
-          recordFailure(ipKey, now)
-        }
-      }
-      if (needsLogin && !isViewer) {
-        res.setHeader('WWW-Authenticate', 'Basic realm="Family", charset="UTF-8"')
-        return send('请登录', 401)
-      }
       if (['POST', 'PATCH', 'DELETE'].includes(req.method)) {
         if (req.headers.origin) {
           let originHost = ''
@@ -293,6 +359,108 @@ if (process.argv[2] === '--import') {
         const fetchSite = req.headers['sec-fetch-site']
         if (fetchSite && !['same-origin', 'none'].includes(fetchSite)) return send('请求无效', 403)
       }
+      if (url.pathname === '/login.js' && req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' })
+        return res.end(renderLoginScript())
+      }
+      if (url.pathname === '/api/logout' && req.method === 'POST') {
+        setSessionCookie(res, req, '', 0)
+        return send({ ok: true })
+      }
+      if (url.pathname === '/api/login' && req.method === 'POST') {
+        if (!password) return send({ ok: true, role: 'local' })
+        const rawType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase()
+        const isForm = rawType === 'application/x-www-form-urlencoded'
+        let username = ''
+        let secret = ''
+        if (isForm) {
+          const form = new URLSearchParams(await readRawBody(req, 4096))
+          username = (form.get('username') || '').trim()
+          secret = form.get('password') || ''
+        } else if (rawType === 'application/json') {
+          const body = JSON.parse(await readRawBody(req, 4096))
+          username = typeof body?.username === 'string' ? body.username.trim() : ''
+          secret = typeof body?.password === 'string' ? body.password : ''
+        } else {
+          return send('请求无效', 403)
+        }
+        if (!dual && !username) username = 'family'
+        const ip = clientIp(req)
+        const now = Date.now()
+        const lock = checkLocked(ip, username, now)
+        if (lock.locked) {
+          res.setHeader('Retry-After', lock.retryAfter)
+          if (isForm) {
+            res.writeHead(303, { Location: '/login?err=locked' })
+            return res.end()
+          }
+          return send('登录失败次数过多，请稍后再试', 429)
+        }
+        const matchedRole = matchCredentials(username, secret)
+        if (!matchedRole) {
+          recordFailure(lock.userKey, now)
+          recordFailure(lock.ipKey, now)
+          if (isForm) {
+            res.writeHead(303, { Location: '/login?err=1' })
+            return res.end()
+          }
+          return send('账号或密码不正确', 401)
+        }
+        failures.delete(lock.userKey)
+        setSessionCookie(res, req, signSession(matchedRole), Math.floor(sessionTtlMs / 1000))
+        if (isForm) {
+          res.writeHead(303, { Location: '/' })
+          return res.end()
+        }
+        return send({ ok: true, role: matchedRole })
+      }
+      const hasAuthHeader = Boolean(req.headers.authorization)
+      let role = null
+      if (password && hasAuthHeader) {
+        // 先校验锁定状态再放行认证，避免正确密码绕过防爆破冷却；仅信任本机反向代理传入的客户端地址。
+        const ip = clientIp(req)
+        const now = Date.now()
+        const lock = checkLocked(ip, basicUsername(req.headers.authorization), now)
+        if (lock.locked) {
+          res.setHeader('Retry-After', lock.retryAfter)
+          return send('登录失败次数过多，请稍后再试', 429)
+        }
+        role = matchRoleByHash(hash(req.headers.authorization))
+        if (role) failures.delete(lock.userKey)
+        else {
+          recordFailure(lock.userKey, now)
+          recordFailure(lock.ipKey, now)
+        }
+      } else if (password) {
+        role = verifySession(req)
+      }
+      if (url.pathname === '/login' && req.method === 'GET') {
+        if (!password || role) {
+          res.writeHead(302, { Location: '/' })
+          return res.end()
+        }
+        const err = url.searchParams.get('err')
+        return sendHtml(
+          renderLoginPage({ dual, hasViewer: Boolean(viewer), hasError: err === 'locked' ? 'locked' : Boolean(err) }),
+        )
+      }
+      if (password && !role) {
+        if (
+          req.method === 'GET' &&
+          !url.pathname.startsWith('/api/') &&
+          !hasAuthHeader &&
+          String(req.headers.accept || '').includes('text/html')
+        ) {
+          res.writeHead(302, { Location: '/login' })
+          return res.end()
+        }
+        res.setHeader('WWW-Authenticate', 'Basic realm="Family", charset="UTF-8"')
+        return send('请登录', 401)
+      }
+      const isAdmin = role === 'admin'
+      const isViewer = role === 'viewer'
+      const readOnly = forceReadOnly || (dual && !isAdmin)
+      const canSuggest = !forceReadOnly && !isViewer
       const suggestItem = /^\/api\/suggestions\/(\d+)$/.exec(url.pathname)
       if (url.pathname === '/api/suggestions' && req.method === 'POST') {
         if (!canSuggest) return send('只读访问', 403)
@@ -402,6 +570,8 @@ if (process.argv[2] === '--import') {
         return send({
           readOnly,
           canSuggest,
+          authEnabled: Boolean(password),
+          role: password ? role : 'local',
           book,
           rev: curRev,
           time: rec?.time,

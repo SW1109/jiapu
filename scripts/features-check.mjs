@@ -44,8 +44,9 @@ try {
   const url = out.toString().trim().split(' ').at(-1)
   browser = await chromium.launch({ executablePath: detectChrome() })
 
+  const basic = (name, pass) => 'Basic ' + Buffer.from(name + ':' + pass).toString('base64')
   const adminCtx = await browser.newContext({
-    httpCredentials: { username: 'admin', password: adminPass },
+    extraHTTPHeaders: { Authorization: basic('admin', adminPass) },
     viewport: { width: 1280, height: 860 },
   })
   const page = await adminCtx.newPage()
@@ -164,7 +165,7 @@ try {
 
   // 7. 只读端验证脱敏与提交纠错建议
   const familyCtx = await browser.newContext({
-    httpCredentials: { username: 'family', password: familyPass },
+    extraHTTPHeaders: { Authorization: basic('family', familyPass) },
     viewport: { width: 1280, height: 860 },
   })
   const fPage = await familyCtx.newPage()

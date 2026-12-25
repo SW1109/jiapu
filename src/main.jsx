@@ -26,6 +26,7 @@ import {
   BookMarked,
   UserRoundPlus,
   MessageSquarePlus,
+  LogOut,
 } from 'lucide-react'
 import { cn, enrichRowFromBio } from './book.mjs'
 import {
@@ -88,6 +89,10 @@ const blank = (parent, existingIds) => ({
 })
 async function request(url, opts) {
   const response = await fetch(url, opts)
+  if (response.status === 401 && typeof location !== 'undefined') {
+    location.href = '/login'
+    throw Error('登录状态已失效，正在跳转登录页')
+  }
   const result = await response.json()
   if (!response.ok) throw Error(result)
   return result
@@ -798,7 +803,15 @@ function App() {
   )
   const ThemeIcon = themes.find(([key]) => key === theme)[2]
   const book = state?.book,
+    authEnabled = Boolean(state?.authEnabled),
     index = useMemo(() => indexRows(book?.rows || [], book?.relations), [book])
+  const logout = async () => {
+    try {
+      await fetch('/api/logout', { method: 'POST' })
+    } finally {
+      location.href = '/login'
+    }
+  }
   const stats = useMemo(() => analyze(book?.rows || [], book?.relations), [book])
   function refreshPendingSuggestions() {
     request('/api/suggestions')
@@ -1136,6 +1149,16 @@ function App() {
         <div className="themes">
           <ThemeButtons theme={theme} select={setTheme} />
         </div>
+        {authEnabled && (
+          <button
+            className="logoutBtn"
+            title="退出登录 / 切换账号"
+            aria-label="退出登录"
+            onClick={logout}
+          >
+            <LogOut />
+          </button>
+        )}
         <button
           className="themeMenu"
           title="切换主题"
@@ -1330,6 +1353,12 @@ function App() {
                   close()
                 }}
               />
+              {authEnabled && (
+                <button className="logoutDrawerBtn" onClick={logout}>
+                  <LogOut />
+                  退出登录 / 切换账号
+                </button>
+              )}
             </div>
           ) : modal.kind === '查亲缘' ? (
             <Kinship
