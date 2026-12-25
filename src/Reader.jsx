@@ -113,12 +113,14 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
     Math.round(Math.min(Math.max(1, box.w - 44) / count, Math.max(1, box.h - 34) * ratio) * scale),
   )
   const pageHeight = Math.round(pageWidth / ratio)
+  const maxArea = double ? 3700000 : 2200000
+  const maxWidth = double ? 2300 : 1600
   const pixels = Math.max(
     1,
     Math.min(
       Math.round(pageWidth * Math.max(devicePixelRatio, 2)),
-      Math.round(Math.sqrt(3700000 * ratio)),
-      2300,
+      Math.round(Math.sqrt(maxArea * ratio)),
+      maxWidth,
     ),
   )
   const height = Math.max(1, Math.min(4096, Math.round(pixels / ratio)))
@@ -126,7 +128,7 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
   const chapters = (Array.isArray(book.intro?.chapters) ? book.intro.chapters : [])
     .filter((c) => c.page >= 1 && c.page <= total)
     .sort((a, b) => a.page - b.page)
-  const chapter = chapters.findLast((c) => c.page <= current)
+  const chapter = [...chapters].reverse().find((c) => c.page <= current)
   const onSpread = (a) => a.page >= start && a.page <= end
   const cited = new Set((book.relations || []).filter(onSpread).flatMap((r) => [r.from, r.to]))
   const members = book.rows.filter((p) => cited.has(p.id) || onSpread(p) || p.partners.some(onSpread))
@@ -203,7 +205,10 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
             if (!job.stopped) job.canvas = c
           })
           .catch((e) => {
-            if (!job.stopped) job.error = e
+            if (!job.stopped) {
+              console.error('原谱页面渲染失败', n, e)
+              job.error = e
+            }
           })
       }
       if (n >= start && n < start + count) here.get(n).ready.then(redraw)

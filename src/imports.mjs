@@ -52,8 +52,8 @@ export function textRows(text) {
   return tableRows(Papa.parse(text.replace(/^\uFEFF/, ''), { delimiter, skipEmptyLines: 'greedy' }).data)
 }
 export async function loadPDF(data) {
-  const lib = await import('pdfjs-dist')
-  const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+  const lib = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')
   lib.GlobalWorkerOptions.workerSrc = worker.default
   return lib.getDocument({
     data,
@@ -61,6 +61,7 @@ export async function loadPDF(data) {
     cMapPacked: true,
     standardFontDataUrl: '/standard_fonts/',
     wasmUrl: '/wasm/',
+    withCredentials: true,
     isEvalSupported: false,
     verbosity: 0,
   })
