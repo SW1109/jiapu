@@ -14,7 +14,8 @@
     "test:reader": "node scripts/reader-check.mjs",
     "test:relations": "node scripts/relations-check.mjs",
     "test:archive": "node scripts/archive-check.mjs",
-    "test:features": "node scripts/features-check.mjs"
+    "test:features": "node scripts/features-check.mjs",
+    "test:e2e": "node scripts/e2e-full-check.mjs"
   },
   "keywords": [],
   "author": "",

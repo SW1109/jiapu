@@ -32,6 +32,11 @@ export default function Reader({ book, page, go, show, manage, back }) {
     fail('')
     async function open() {
       const res = await fetch('/api/source/' + book.source, { signal: controller.signal })
+      if (res.status === 401) {
+        location.href = '/login'
+        return
+      }
+      if (res.status === 403) throw Error('当前访问权限未开放原谱阅览')
       if (!res.ok) throw Error('未找到原谱文件，请重新关联 PDF')
       task = await loadPDF(await res.arrayBuffer())
       if (controller.signal.aborted) return task.destroy()
@@ -514,7 +519,7 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
               {!marks.length && <p>点顶部书签图标收藏当前页</p>}
               {marks.map((n) => (
                 <button key={n} onClick={() => jump(n)}>
-                  第 {n} 页<small>{chapters.findLast((c) => c.page <= n)?.title}</small>
+                  第 {n} 页<small>{[...chapters].reverse().find((c) => c.page <= n)?.title}</small>
                 </button>
               ))}
               <h4>原谱目录</h4>

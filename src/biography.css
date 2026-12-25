@@ -79,18 +79,30 @@ dialog.bioLightbox {
   margin: auto;
   width: fit-content;
   height: fit-content;
+  min-width: 140px;
+  min-height: 140px;
+  padding: 0;
+  overflow: hidden;
   border-radius: 10px;
+  background: var(--paper);
 }
 .bioLightbox img {
   display: block;
+  min-width: 140px;
+  min-height: 140px;
   max-width: 96vw;
   max-height: 90dvh;
+  margin: auto;
+  object-fit: contain;
 }
 .bioLightbox button {
   position: absolute;
   top: 8px;
   right: 8px;
-  width: 44px;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border-radius: 50%;
 }
 .bioByline,
