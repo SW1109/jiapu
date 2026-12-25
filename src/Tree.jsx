@@ -262,6 +262,12 @@ export default function Tree({
                     <small>
                       {p.id === root.id ? '第' + cn(p.gen) + '世' : p.rank || '第' + cn(p.gen) + '世'}
                     </small>
+                    {!slim && p.partners.length > 0 && (
+                      <em className="partnerBrief">
+                        {p.partners[0].kind || '配'} {p.partners[0].name}
+                        {p.partners.length > 1 ? ' 等' + p.partners.length + '人' : ''}
+                      </em>
+                    )}
                   </span>
                 </button>
                 {!!kids && (
@@ -331,9 +337,6 @@ export default function Tree({
         </button>
         <label className="control">
           <Layers3 />
-          <span>展示</span>
-          {depth === 200 ? '全部' : cn(depth) + '代'}
-          <ChevronDown size={15} />
           <select
             aria-label="展示代数"
             value={depth}

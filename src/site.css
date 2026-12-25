@@ -45,6 +45,8 @@ textarea {
   padding: 9px 14px;
   max-width: 100%;
   min-height: 44px;
+  vertical-align: middle;
+  line-height: 1.4;
 }
 input,
 textarea {
@@ -60,6 +62,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  flex-shrink: 0;
   transition:
     color 0.18s,
     background 0.18s,
@@ -67,9 +70,109 @@ button {
     border-color 0.18s;
   white-space: nowrap;
 }
-button:hover {
+button:enabled:hover {
   color: var(--accent);
   border-color: var(--accent);
+}
+button:enabled:active {
+  transform: translateY(0.5px);
+}
+select option {
+  background-color: var(--paper);
+  color: var(--fg);
+}
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--paper);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 12px 9px 14px;
+    min-height: 44px;
+    line-height: 1.4;
+    transition:
+      color 0.18s,
+      background 0.18s,
+      border-color 0.18s,
+      box-shadow 0.18s;
+  }
+  select:hover,
+  select:open {
+    border-color: var(--accent);
+  }
+  select:open {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  select::picker-icon {
+    color: var(--muted);
+    transition:
+      transform 0.18s,
+      color 0.18s;
+  }
+  select:open::picker-icon {
+    transform: rotate(180deg);
+    color: var(--accent);
+  }
+  select::picker(select) {
+    background: var(--paper);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 6px;
+    margin-top: 6px;
+    box-shadow: var(--shadow);
+    min-width: anchor-size(width);
+    max-height: min(320px, 50dvh);
+    overflow: auto;
+  }
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 7px;
+    color: var(--fg);
+    background: transparent;
+    cursor: pointer;
+    line-height: 1.4;
+    transition:
+      background 0.14s,
+      color 0.14s;
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+    color: var(--accent);
+    outline: none;
+  }
+  select option:checked {
+    background: color-mix(in srgb, var(--green) 14%, var(--paper));
+    color: var(--green);
+    font-weight: 600;
+  }
+  select option::checkmark {
+    margin-left: auto;
+    order: 2;
+    color: var(--green);
+  }
+  :root[data-theme='dark'] select::picker(select) {
+    box-shadow: 0 12px 28px #040d0d80;
+  }
+  :root[data-theme='dark'] select option:checked {
+    background: color-mix(in srgb, var(--accent) 18%, var(--paper));
+    color: var(--accent);
+  }
+  :root[data-theme='dark'] select option::checkmark {
+    color: var(--accent);
+  }
 }
 button:disabled {
   cursor: default;
@@ -174,6 +277,27 @@ nav .active:after {
   height: 3px;
   background: var(--accent);
 }
+.navBadge {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  margin-left: 2px;
+}
+.pickerRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.pickerRow select {
+  width: auto;
+  min-width: 112px;
+}
 .search {
   position: relative;
   margin-left: auto;
@@ -234,7 +358,7 @@ nav .active:after {
   color: var(--on);
   border-color: var(--green);
 }
-.primary:hover {
+.primary:enabled:hover {
   color: var(--on);
   background: var(--accent);
   border-color: transparent;
@@ -472,12 +596,23 @@ nav .active:after {
   gap: 8px;
   padding: 0 14px;
 }
+.control {
+  padding: 0 4px 0 12px;
+  gap: 4px;
+}
 .control select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  min-height: 42px;
+  min-width: 96px;
+  padding: 0 8px 0 4px;
+}
+.control select:hover,
+.control select:open {
+  border: none;
+  box-shadow: none;
+  color: var(--accent);
 }
 .control:focus-within {
   outline: 2px solid var(--gold);
@@ -868,6 +1003,10 @@ mark,
 .empty h1 {
   margin-bottom: 20px;
 }
+.emptyActions {
+  margin-top: 8px;
+  gap: 12px;
+}
 dialog {
   margin: 0 0 0 auto;
   padding: 0;
@@ -897,6 +1036,242 @@ dialog::backdrop {
 }
 .drawerTop button {
   width: 44px;
+}
+.privacyBox {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+}
+.privacyBox > p {
+  margin-top: 0;
+  color: var(--muted);
+}
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 10px 0;
+  cursor: pointer;
+}
+.checkRow input[type='checkbox'] {
+  width: auto;
+  min-height: 0;
+  margin-top: 4px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.checkRow small {
+  display: block;
+  color: var(--muted);
+  margin-top: 2px;
+  line-height: 1.45;
+}
+.privacyFields {
+  margin: 10px 0 4px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.badges {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0;
+}
+.badge {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--muted);
+}
+.badge.secret {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.privateNoteBox {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
+  border-radius: 4px;
+}
+.privateNoteBox h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--accent);
+}
+.privateNoteBox p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.verifiedLog {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 14px;
+}
+.verifiedLog summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.sourceActions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sourceActions .source {
+  flex: 1;
+  min-width: 180px;
+}
+.vitalCard {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.vitalCard > div {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.vitalCard strong {
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.suggestionBox {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+}
+.suggestionBox h3 {
+  margin: 0;
+}
+.suggestionFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.suggestionFilters button.current {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.suggestionCard {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-top: 10px;
+}
+.suggestionHead {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.suggestionStatus {
+  font-size: 12px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.suggestionStatus.pending {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.suggestionStatus.approved {
+  border-color: #2f7d57;
+  color: #2f7d57;
+}
+:root[data-theme='dark'] .suggestionStatus.approved {
+  border-color: #7fd8ab;
+  color: #7fd8ab;
+}
+.suggestionPerson {
+  margin-top: 6px;
+}
+.suggestionContent {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+.suggestionActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.suggestionActions input {
+  flex: 1;
+  min-width: 180px;
+}
+.suggestionDone {
+  display: grid;
+  gap: 12px;
+  padding: 8px 0;
+}
+.partnerBrief {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 110px;
+  display: block;
+}
+.diffBox {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin: 14px 0 20px;
+}
+.diffBox h3 {
+  margin: 0;
+}
+.diffItem {
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+  display: grid;
+  gap: 6px;
+}
+.diffFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.diffFields span {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.warnBox {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--panel);
+  font-size: 13px;
+}
+.warnBox ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
 }
 .profile {
   display: flex;
@@ -928,11 +1303,17 @@ form label {
   margin-top: 10px;
 }
 form select,
-form input,
+form input:not([type='checkbox']):not([type='radio']),
 textarea {
   display: block;
   margin: 6px 0;
   width: 100%;
+}
+@supports (appearance: base-select) {
+  form select {
+    display: flex;
+    width: 100%;
+  }
 }
 .choices {
   max-height: 250px;
@@ -1629,6 +2010,7 @@ textarea::placeholder {
 }
 .filters select {
   max-width: 190px;
+  min-width: 112px;
 }
 @media (max-width: 740px) {
   .metrics,

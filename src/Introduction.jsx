@@ -10,11 +10,11 @@ import {
   Check,
 } from 'lucide-react'
 import { cn } from './book.mjs'
-import { ArchiveLinks } from './Archive.jsx'
-import { emptyIntro, poemChars, validateIntro } from './heritage.mjs'
+import { ArchiveLinks } from './ArchiveNav.jsx'
+import { emptyIntro, inferFirstGen, poemChars, validateIntro } from './heritage.mjs'
 import './introduction.css'
 
-export function IntroEditor({ book, index, save, busy, close }) {
+export function IntroEditor({ book, index, save, busy, close, copyForAi }) {
   const [draft, setDraft] = useState(() => {
     const current = { ...emptyIntro, ...book.intro }
     return { ...current, branchIds: current.branchIds.filter((id) => index.ids.has(id)) }
@@ -23,6 +23,8 @@ export function IntroEditor({ book, index, save, busy, close }) {
     draft.timeline.map((t) => [t.date, t.title, t.note, t.page || ''].join(' | ')).join('\n'),
   )
   const [contents, setContents] = useState(() => draft.chapters.map((c) => c.page + ' ' + c.title).join('\n'))
+  const [aiJson, setAiJson] = useState('')
+  const [aiStatus, setAiStatus] = useState('')
   const [error, report] = useState('')
   const field = (k) => ({
     value: draft[k] ?? '',
@@ -33,6 +35,56 @@ export function IntroEditor({ book, index, save, busy, close }) {
       .split(/\r?\n/)
       .map((s) => s.trim())
       .filter(Boolean)
+  function applyAiJson() {
+    report('')
+    setAiStatus('')
+    try {
+      const cleaned = aiJson
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+      const parsed = JSON.parse(cleaned)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw Error('请粘贴合法的 JSON 对象')
+      }
+      const next = { ...draft }
+      for (const k of ['subtitle', 'motto', 'summary', 'poem', 'generationNote', 'branchNote', 'rules']) {
+        if (typeof parsed[k] === 'string' && parsed[k].trim()) next[k] = parsed[k].trim()
+      }
+      if (Number.isInteger(parsed.firstGen) && parsed.firstGen >= 1 && parsed.firstGen <= 200) {
+        next.firstGen = parsed.firstGen
+      }
+      if (Number.isInteger(parsed.rulesPage) && parsed.rulesPage >= 1) {
+        next.rulesPage = parsed.rulesPage
+      }
+      if (Array.isArray(parsed.timeline) && parsed.timeline.length) {
+        setEvents(
+          parsed.timeline
+            .map((t) => [t.date || '', t.title || '', t.note || '', t.page || ''].join(' | '))
+            .join('\n'),
+        )
+      }
+      if (Array.isArray(parsed.chapters) && parsed.chapters.length) {
+        setContents(parsed.chapters.map((c) => `${c.page} ${c.title}`).join('\n'))
+      }
+      setDraft(next)
+      setAiStatus('已填入下方表单，请核对后点击“保存简介”。')
+    } catch (e) {
+      report('解析 AI JSON 失败：' + e.message)
+    }
+  }
+  async function handleCopyAi() {
+    if (!copyForAi) return
+    report('')
+    setAiStatus('正在整理原谱卷首原文…')
+    try {
+      await copyForAi()
+      setAiStatus('已复制原谱卷首原文与提示词，发给 AI 生成 JSON 后粘贴到下方即可。')
+    } catch (e) {
+      setAiStatus('')
+      report(e.message)
+    }
+  }
   async function submit(e) {
     e.preventDefault()
     report('')
@@ -60,6 +112,28 @@ export function IntroEditor({ book, index, save, busy, close }) {
   }
   return (
     <form onSubmit={submit} className="introEdit">
+      <details className="aiAssist">
+        <summary>AI 辅助精炼整理（推荐）</summary>
+        <p className="muted">
+          机械正则很难把长篇谱序与历次修谱概括精炼。可先复制原谱卷首原文与提示词，发给任意 AI 生成结构化 JSON，再粘贴到下方一键填入表单。
+        </p>
+        {book.source && copyForAi && (
+          <button type="button" onClick={handleCopyAi}>
+            复制原谱卷首原文与 AI 提示词
+          </button>
+        )}
+        <textarea
+          rows={5}
+          aria-label="AI 整理后的 JSON"
+          placeholder='粘贴 AI 返回的 JSON（支持自动去除 ```json 围栏）'
+          value={aiJson}
+          onChange={(e) => setAiJson(e.target.value)}
+        />
+        <button type="button" disabled={!aiJson.trim()} onClick={applyAiJson}>
+          应用 AI 整理结果
+        </button>
+        {aiStatus && <p className="aiStatus">{aiStatus}</p>}
+      </details>
       <label>
         副题
         <input {...field('subtitle')} maxLength="100" placeholder="地区、堂号、版本" />
@@ -175,28 +249,62 @@ function Binding({ title }) {
   )
 }
 
-function Generations({ info, stats, directory }) {
+function Generations({ info, stats, rows, directory }) {
   const chars = poemChars(info.poem)
   if (!chars.length) return null
   const generations = new Map(stats.generations)
+  const effectiveFirstGen = info.firstGen || inferFirstGen(info.poem, rows)
+  let latestGen = null
+  let latestChar = ''
+  if (effectiveFirstGen) {
+    for (const [g] of stats.generations) {
+      const idx = g - effectiveFirstGen
+      if (idx >= 0 && idx < chars.length) {
+        latestGen = g
+        latestChar = chars[idx]
+      }
+    }
+  }
+  const firstRecorded = stats.generations[0]?.[0]
+  const lastRecorded = stats.generations.at(-1)?.[0]
   return (
     <section className="poemBlock">
-      <h2>字辈排行</h2>
+      <div className="poemHead">
+        <h2>字辈排行</h2>
+        {latestGen ? (
+          <span className="genStatus">
+            当前已录至第{cn(latestGen)}世 · “{latestChar}”字辈
+          </span>
+        ) : firstRecorded ? (
+          <span className="genStatus">
+            本谱已录第{cn(firstRecorded)}～{cn(lastRecorded)}世
+          </span>
+        ) : null}
+      </div>
       <p>{info.generationNote || '点击已收录的世代查看名录。'}</p>
       <div className="poem">
         {chars.map((c, i) => {
-          const gen = info.firstGen ? info.firstGen + i : null
+          const gen = effectiveFirstGen ? effectiveFirstGen + i : null
           const count = generations.get(gen)
+          const isCurrent = gen != null && gen === latestGen
           return (
             <button
               key={i}
+              className={isCurrent ? 'currentGen' : undefined}
               disabled={!count}
               onClick={() => directory({ gen })}
-              aria-label={c + (gen ? ' · 第' + cn(gen) + '世' : '') + (count ? ' · ' + count + ' 条' : '')}
+              aria-label={
+                c +
+                (gen ? ' · 第' + cn(gen) + '世' : '') +
+                (isCurrent ? ' · 当前最新辈' : '') +
+                (count ? ' · ' + count + ' 条' : '')
+              }
               title={count ? '查看第' + cn(gen) + '世的 ' + count + ' 条记录' : undefined}
             >
+              {isCurrent && <span className="genTag">当前</span>}
               <b>{c}</b>
-              {gen && gen <= 200 && <small>{gen} 世</small>}
+              {gen && gen <= 200 && <small>第{gen}世</small>}
+              {count ? <em>{count}人</em> : null}
             </button>
           )
         })}
@@ -205,15 +313,57 @@ function Generations({ info, stats, directory }) {
   )
 }
 
-export function Introduction({ book, stats, read, page, edit, nav, directory, readOnly, index, focus }) {
+export function Introduction({
+  book,
+  stats,
+  read,
+  page,
+  edit,
+  nav,
+  directory,
+  readOnly,
+  index,
+  focus,
+  extractIntro,
+  extracting,
+}) {
   const info = { ...emptyIntro, ...book.intro }
   const [expanded, more] = useState(false)
+  const [fullSummary, setFullSummary] = useState(false)
   const first = stats.generations[0]?.[0],
     last = stats.generations.at(-1)?.[0]
   const title = book.title
   const open = () => (book.source ? read(page) : nav(0))
   const chapters = info.chapters
-  const branches = info.branchIds.map((id) => index.ids.get(id)).filter(Boolean)
+  const hasExplicitBranches = info.branchIds.some((id) => index.ids.has(id))
+  const branches = hasExplicitBranches
+    ? info.branchIds.map((id) => index.ids.get(id)).filter(Boolean)
+    : index.roots.slice(0, 8)
+  // 若尚未手动录入或提取原谱目录，自动生成各世代首次出现的原页索引
+  const genPages = !chapters.length && book.source
+    ? (() => {
+        const seen = new Map()
+        for (const r of book.rows) {
+          if (r.page && (!seen.has(r.gen) || r.page < seen.get(r.gen))) seen.set(r.gen, r.page)
+        }
+        return [...seen.entries()]
+          .sort(([a], [b]) => a - b)
+          .map(([gen, p]) => ({ page: p, title: '第' + cn(gen) + '世世系' }))
+      })()
+    : []
+  const displayChapters = chapters.length ? chapters : genPages
+  const summaryText =
+    info.summary ||
+    (first
+      ? '本谱已收录第' +
+        cn(first) +
+        '世至第' +
+        cn(last) +
+        '世的 ' +
+        book.rows.length +
+        ' 条世系记录。点击世系图谱，可从各支起点逐代查阅族人。'
+      : '本谱尚未收录族人。')
+  const isLongSummary = summaryText.length > 260 || summaryText.split(/\n/).length > 4
   return (
     <article className="introPage">
       <div className="introHero">
@@ -230,17 +380,13 @@ export function Introduction({ book, stats, read, page, edit, nav, directory, re
           <h1>{title}</h1>
           {info.motto && <h2>{info.motto}</h2>}
           <p>
-            {info.summary ||
-              (first
-                ? '本谱已收录第' +
-                  cn(first) +
-                  '世至第' +
-                  cn(last) +
-                  '世的 ' +
-                  book.rows.length +
-                  ' 条世系记录。点击世系图谱，可从各支起点逐代查阅族人。'
-                : '本谱尚未收录族人。')}
+            {isLongSummary && !fullSummary ? summaryText.slice(0, 260).trimEnd() + '…' : summaryText}
           </p>
+          {isLongSummary && (
+            <button className="summaryToggle" onClick={() => setFullSummary(!fullSummary)}>
+              {fullSummary ? '收起简介' : '展开全部简介'}
+            </button>
+          )}
           <div className="row">
             {book.source && (
               <button onClick={open} className="primary">
@@ -283,11 +429,14 @@ export function Introduction({ book, stats, read, page, edit, nav, directory, re
       </button>
       <div className="introColumns">
         <div>
-          <Generations {...{ info, stats, directory }} />
+          <Generations {...{ info, stats, rows: book.rows, directory }} />
           {!!branches.length && (
             <section className="clanBlock">
-              <h2>谱载房支</h2>
-              <p>{info.branchNote}</p>
+              <h2>{hasExplicitBranches ? '谱载房支' : '主要支系（自动归集）'}</h2>
+              <p>
+                {info.branchNote ||
+                  (hasExplicitBranches ? '' : '当前未手动指定房支，先展示规模最大的支系起点，可在编辑简介中调整。')}
+              </p>
               <div>
                 {branches.map((p) => (
                   <button key={p.id} onClick={() => focus(p)} title={'打开' + p.name + '支系图'}>
@@ -324,22 +473,22 @@ export function Introduction({ book, stats, read, page, edit, nav, directory, re
           )}
         </div>
         <aside>
-          {book.source && chapters.length > 0 && (
+          {book.source && displayChapters.length > 0 && (
             <section className="chapterBlock">
               <h2>
                 <BookMarked />
-                原谱目录
+                {chapters.length ? '原谱目录' : '世系原页索引'}
               </h2>
-              {(expanded ? chapters : chapters.slice(0, 10)).map((c) => (
-                <button key={c.page} onClick={() => read(c.page)}>
+              {(expanded ? displayChapters : displayChapters.slice(0, 14)).map((c) => (
+                <button key={c.page + '-' + c.title} onClick={() => read(c.page)}>
                   {c.title}
                   <i />
                   <span>{c.page}</span>
                 </button>
               ))}
-              {chapters.length > 10 && (
+              {displayChapters.length > 14 && (
                 <button className="moreChapters" onClick={() => more(!expanded)} aria-expanded={expanded}>
-                  {expanded ? '收起目录' : '展开全部 ' + chapters.length + ' 节'}
+                  {expanded ? '收起目录' : '展开全部 ' + displayChapters.length + ' 节'}
                 </button>
               )}
             </section>

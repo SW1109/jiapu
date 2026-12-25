@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Network,
@@ -25,25 +25,39 @@ import {
   Check,
   BookMarked,
   UserRoundPlus,
+  MessageSquarePlus,
 } from 'lucide-react'
-import { cn } from './book.mjs'
-import { indexRows, validate } from './model.mjs'
+import { cn, enrichRowFromBio } from './book.mjs'
+import {
+  indexRows,
+  validate,
+  makeId,
+  descendantIds,
+  applyPersonEdit,
+  analyzePersonRemoval,
+  removePersonWithCleanup,
+} from './model.mjs'
 import Tree from './Tree.jsx'
 import Fan from './Fan.jsx'
 import { Introduction, IntroEditor } from './Introduction.jsx'
-import Archive, { sections } from './Archive.jsx'
-import ArchiveEditor, { archiveAction } from './ArchiveEditor.jsx'
-import Biography from './Biography.jsx'
-import StoryEditor from './StoryEditor.jsx'
+import { sections, archiveAction } from './ArchiveNav.jsx'
 import { summarize } from './heritage.mjs'
 import Portrait from './Portrait.jsx'
 import { Overview, Kinship } from './Research.jsx'
 import { Relations, RelationEditor, PartnerLink } from './Relations.jsx'
 import { partnerEntry, reindexEntries } from './relations.mjs'
 import { analyze, match, filterRows } from './research.mjs'
-import { exportList } from './imports.mjs'
-import { Manage, Reader, download } from './library.jsx'
+import { exportList, extractFromPDF, extractRawPrefaceForAI } from './imports.mjs'
+import { Manage, download } from './library.jsx'
+import { SuggestionForm } from './Suggestions.jsx'
 import './site.css'
+
+const Reader = lazy(() => import('./Reader.jsx'))
+const PrintBook = lazy(() => import('./PrintBook.jsx'))
+const Archive = lazy(() => import('./Archive.jsx'))
+const ArchiveEditor = lazy(() => import('./ArchiveEditor.jsx'))
+const Biography = lazy(() => import('./Biography.jsx'))
+const StoryEditor = lazy(() => import('./StoryEditor.jsx'))
 
 // Link to archive sections without exposing names, identifiers or searches in the address.
 const archivePaths = ['#map', '#stories', '#chronicle']
@@ -61,8 +75,8 @@ function readerPosition(book) {
   const n = Number(localStorage.getItem('last-page-' + book.source))
   return Number.isSafeInteger(n) && n > 0 ? n : 1
 }
-const blank = (parent) => ({
-  id: 'm' + Date.now(),
+const blank = (parent, existingIds) => ({
+  id: makeId(existingIds),
   name: '',
   gen: parent ? parent.gen + 1 : 1,
   parent: parent?.id || '',
@@ -128,7 +142,7 @@ function PersonList({ rows, index, choose, branch = false }) {
     </div>
   )
 }
-function Directory({ book, index, stats, show, initial, add, readOnly }) {
+function Directory({ book, index, stats, show, initial, add, readOnly, canSuggest, suggest }) {
   const cleared = { q: '', gen: 0, branch: '', check: '', sex: '', decade: 0 }
   const decades = useMemo(() => summarize(book.rows).decades, [book])
   const [filters, setFilters] = useState({ ...cleared, ...initial }),
@@ -152,6 +166,12 @@ function Directory({ book, index, stats, show, initial, add, readOnly }) {
       <div className="row">
         <h1>族人名录</h1>
         <span className="muted">{rows.length} 条</span>
+        {readOnly && canSuggest && (
+          <button className="push" onClick={() => suggest(null)}>
+            <MessageSquarePlus />
+            提交补录建议
+          </button>
+        )}
         {!readOnly && (
           <div className="row push">
             <button
@@ -234,7 +254,25 @@ function Directory({ book, index, stats, show, initial, add, readOnly }) {
     </div>
   )
 }
-function Detail({ p, index, edit, show, focus, read, source, remove, verify, readOnly, kin, visit, change }) {
+function Detail({
+  p,
+  index,
+  edit,
+  show,
+  focus,
+  read,
+  source,
+  remove,
+  verify,
+  readOnly,
+  kin,
+  visit,
+  change,
+  proof,
+  reopenReview,
+  canSuggest,
+  suggest,
+}) {
   const parent = index.ids.get(p.parent),
     kids = index.children.get(p.id) || []
   const siblings = (index.children.get(p.parent) || []).filter((a) => a.id !== p.id)
@@ -248,6 +286,12 @@ function Detail({ p, index, edit, show, focus, read, source, remove, verify, rea
         <span>
           {p.sex} · 第{cn(p.gen)}世 {p.rank && ' · ' + p.rank}
         </span>
+        {!readOnly && (p.living || p.private) && (
+          <div className="badges">
+            {p.living && <span className="badge">在世</span>}
+            {p.private && <span className="badge secret">私密</span>}
+          </div>
+        )}
         <small>
           编号 {p.id} · {p.story?.portrait ? '收录照片' : '示意画像'}
         </small>
@@ -261,6 +305,12 @@ function Detail({ p, index, edit, show, focus, read, source, remove, verify, rea
           <Route />
           查亲缘
         </button>
+        {canSuggest && suggest && (
+          <button onClick={() => suggest(p)}>
+            <MessageSquarePlus />
+            提纠错
+          </button>
+        )}
         {!readOnly && (
           <button onClick={() => edit(p)}>
             <PenLine />
@@ -290,12 +340,26 @@ function Detail({ p, index, edit, show, focus, read, source, remove, verify, rea
           )}
         </section>
       )}
+      {!readOnly && !p.review && p.verified && (
+        <details className="verifiedLog">
+          <summary>核对记录 · {new Date(p.verified.time).toLocaleString('zh-CN')}</summary>
+          {p.verified.prevReview && <p>原核对说明：{p.verified.prevReview}</p>}
+          {reopenReview && (
+            <button onClick={() => reopenReview(p)}>重新标为待核对</button>
+          )}
+        </details>
+      )}
       {p.page && source && (
-        <button className="source" onClick={() => read(p.page)}>
-          <BookMarked />
-          查看原谱第 {p.page} 页{p.folio ? '（谱页 ' + p.folio + '）' : ''}
-          <ChevronRight />
-        </button>
+        <div className="row sourceActions">
+          <button className="source" onClick={() => read(p.page)}>
+            <BookMarked />
+            查看原谱第 {p.page} 页{p.folio ? '（谱页 ' + p.folio + '）' : ''}
+            <ChevronRight />
+          </button>
+          {!readOnly && proof && (
+            <button onClick={() => proof(p)}>同屏对照校对</button>
+          )}
+        </div>
       )}
       <div className="row">
         <h3>生平记载</h3>
@@ -312,7 +376,34 @@ function Detail({ p, index, edit, show, focus, read, source, remove, verify, rea
             .join(' · ')}
         </p>
       )}
+      {p.vital && (p.vital.birthDate || p.vital.deathDate || p.vital.burial) && (
+        <div className="vitalCard">
+          {(p.vital.birthDate || p.vital.deathDate) && (
+            <div>
+              <strong>生卒</strong>
+              <span>
+                {[p.vital.birthDate && '生 ' + p.vital.birthDate, p.vital.deathDate && '卒 ' + p.vital.deathDate]
+                  .filter(Boolean)
+                  .join(' · ')}
+                {p.vital.calendar && p.vital.calendar !== '未详' ? `（${p.vital.calendar}）` : ''}
+              </span>
+            </div>
+          )}
+          {p.vital.burial && (
+            <div>
+              <strong>墓葬</strong>
+              <span>{p.vital.burial}</span>
+            </div>
+          )}
+        </div>
+      )}
       <p>{p.bio || '暂无记载'}</p>
+      {!readOnly && p.privateNote && (
+        <section className="privateNoteBox">
+          <h3>仅管理员可见备注</h3>
+          <p>{p.privateNote}</p>
+        </section>
+      )}
       <Relations {...{ p, index, show }} change={readOnly ? null : change} read={source ? read : null} />
       <h3>谱系上代</h3>
       {parent ? <PersonList rows={[parent]} index={index} choose={show} /> : <p>未关联上代</p>}
@@ -347,7 +438,7 @@ function Detail({ p, index, edit, show, focus, read, source, remove, verify, rea
       <div className="row">
         <h3>子女 · {kids.length}</h3>
         {!readOnly && (
-          <button className="push" onClick={() => edit(blank(p))}>
+          <button className="push" onClick={() => edit(blank(p, index.ids))}>
             <Plus />
             添加子女
           </button>
@@ -367,11 +458,35 @@ function Detail({ p, index, edit, show, focus, read, source, remove, verify, rea
     </>
   )
 }
-function Editor({ initial, index, save, cancel }) {
+function Editor({ initial, index, rows, save, cancel }) {
   const positions = useRef(initial.partners.map((a) => partnerEntry(initial, a)))
   const [p, set] = useState(structuredClone(initial)),
     [q, query] = useState(''),
+    [pickGen, setPickGen] = useState(''),
     [picking, pick] = useState(false)
+  const descIds = useMemo(
+    () => (initial.id && index.ids.has(initial.id) ? descendantIds(rows || [...index.ids.values()], initial.id) : new Set()),
+    [rows, index, initial.id],
+  )
+  const gens = useMemo(
+    () => [...new Set([...index.ids.values()].map((a) => a.gen))].sort((a, b) => a - b),
+    [index],
+  )
+  const parentCandidates = picking
+    ? [...index.ids.values()]
+        .filter(
+          (a) =>
+            a.id !== p.id &&
+            !descIds.has(a.id) &&
+            (!pickGen || a.gen === Number(pickGen)) &&
+            match(a, q),
+        )
+        .sort(
+          (a, b) =>
+            Number(b.gen === p.gen - 1) - Number(a.gen === p.gen - 1) || a.gen - b.gen,
+        )
+    : []
+  const genDelta = initial.id && index.ids.has(initial.id) ? p.gen - initial.gen : 0
   function field(k) {
     return {
       value: p[k],
@@ -391,7 +506,29 @@ function Editor({ initial, index, save, cancel }) {
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        save({ ...p, name: p.name.trim() }, positions.current)
+        const cleaned = { ...p, name: p.name.trim() }
+        if (cleaned.living) cleaned.living = true
+        else delete cleaned.living
+        if (cleaned.private) cleaned.private = true
+        else delete cleaned.private
+        const note = (cleaned.privateNote || '').trim()
+        if (note) cleaned.privateNote = note
+        else delete cleaned.privateNote
+        if (cleaned.vital) {
+          const birthDate = (cleaned.vital.birthDate || '').trim()
+          const deathDate = (cleaned.vital.deathDate || '').trim()
+          const calendar = cleaned.vital.calendar || ''
+          const burial = (cleaned.vital.burial || '').trim()
+          if (birthDate || deathDate || burial) {
+            cleaned.vital = {
+              ...(birthDate ? { birthDate } : {}),
+              ...(deathDate ? { deathDate } : {}),
+              ...(calendar ? { calendar } : {}),
+              ...(burial ? { burial } : {}),
+            }
+          } else delete cleaned.vital
+        }
+        save(cleaned, positions.current)
       }}
     >
       <div className="pair">
@@ -416,6 +553,12 @@ function Editor({ initial, index, save, cancel }) {
           <input placeholder="如 长子、次女" {...field('rank')} />
         </label>
       </div>
+      {genDelta !== 0 && descIds.size > 0 && (
+        <p className="review">
+          保存时将同步调整其 {descIds.size} 位后代的世代（{genDelta > 0 ? '+' : ''}
+          {genDelta} 世）
+        </p>
+      )}
       <label>上代</label>
       <button type="button" className="source" onClick={() => pick(!picking)}>
         {index.ids.get(p.parent)?.name || '未关联'} {p.parent}
@@ -423,12 +566,28 @@ function Editor({ initial, index, save, cancel }) {
       </button>
       {picking && (
         <>
-          <input
-            type="search"
-            placeholder="查找上代姓名或编号"
-            value={q}
-            onChange={(e) => query(e.target.value)}
-          />
+          <div className="pickerRow">
+            <input
+              type="search"
+              placeholder="查找上代姓名或编号"
+              value={q}
+              onChange={(e) => query(e.target.value)}
+            />
+            {gens.length > 1 && (
+              <select
+                aria-label="按世代筛选上代"
+                value={pickGen}
+                onChange={(e) => setPickGen(e.target.value)}
+              >
+                <option value="">全部世代</option>
+                {gens.map((g) => (
+                  <option key={g} value={g}>
+                    第{cn(g)}世
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -439,24 +598,67 @@ function Editor({ initial, index, save, cancel }) {
             解除关联
           </button>
           <div className="choices">
-            {[...index.ids.values()]
-              .filter((a) => a.id !== p.id && match(a, q))
-              .slice(0, 25)
-              .map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => {
-                    set({ ...p, parent: a.id, gen: a.gen + 1 })
-                    pick(false)
-                  }}
-                >
-                  {a.name} · {desc(a, index)} · {a.id}
-                </button>
-              ))}
+            {parentCandidates.slice(0, 25).map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => {
+                  set({ ...p, parent: a.id, gen: a.gen + 1 })
+                  pick(false)
+                }}
+              >
+                {a.name} · {desc(a, index)} · {a.id}
+              </button>
+            ))}
+            {parentCandidates.length > 25 && (
+              <small className="muted">
+                显示前 25 / 共 {parentCandidates.length} 位，可按世代或姓名缩小范围
+              </small>
+            )}
           </div>
         </>
       )}
+      <div className="pair">
+        <label>
+          出生日期
+          <input
+            maxLength={60}
+            placeholder="如 1928-06-18 或 戊辰年五月初一"
+            value={p.vital?.birthDate || ''}
+            onChange={(e) => set({ ...p, vital: { ...p.vital, birthDate: e.target.value } })}
+          />
+        </label>
+        <label>
+          卒年 / 忌日
+          <input
+            maxLength={60}
+            placeholder="如 2005 或 乙酉年"
+            value={p.vital?.deathDate || ''}
+            onChange={(e) => set({ ...p, vital: { ...p.vital, deathDate: e.target.value } })}
+          />
+        </label>
+        <label>
+          历法口径
+          <select
+            value={p.vital?.calendar || '未详'}
+            onChange={(e) => set({ ...p, vital: { ...p.vital, calendar: e.target.value } })}
+          >
+            <option>未详</option>
+            <option>公历</option>
+            <option>农历</option>
+            <option>混合</option>
+          </select>
+        </label>
+        <label>
+          墓葬地点
+          <input
+            maxLength={200}
+            placeholder="可选，如 祖山南坡"
+            value={p.vital?.burial || ''}
+            onChange={(e) => set({ ...p, vital: { ...p.vital, burial: e.target.value } })}
+          />
+        </label>
+      </div>
       <label>
         生平记载
         <textarea rows={4} {...field('bio')} />
@@ -503,6 +705,33 @@ function Editor({ initial, index, save, cancel }) {
       <label>
         待核对说明
         <textarea placeholder="填写后加入待核对清单" {...field('review')} />
+      </label>
+      <div className="privacyFields">
+        <label className="checkRow">
+          <input
+            type="checkbox"
+            checked={!!p.living}
+            onChange={(e) => set({ ...p, living: e.target.checked })}
+          />
+          <span>在世族人（开启在世保护时对只读端脱敏）</span>
+        </label>
+        <label className="checkRow">
+          <input
+            type="checkbox"
+            checked={!!p.private}
+            onChange={(e) => set({ ...p, private: e.target.checked })}
+          />
+          <span>标记为私密（只读端始终脱敏）</span>
+        </label>
+      </div>
+      <label>
+        仅管理员可见备注
+        <textarea
+          maxLength={2000}
+          placeholder="仅管理端可见，只读端不返回此内容"
+          value={p.privateNote || ''}
+          onChange={(e) => set({ ...p, privateNote: e.target.value })}
+        />
       </label>
       <div className="row formEnd">
         <button type="button" onClick={cancel}>
@@ -559,6 +788,10 @@ function App() {
     [preset, setPreset] = useState({}),
     [q, search] = useState(''),
     [page, go] = useState(1),
+    [proof, setProof] = useState(null),
+    [printing, setPrinting] = useState(false),
+    [extracting, setExtracting] = useState(''),
+    [pendingSuggestions, setPendingSuggestions] = useState(0),
     [busy, spin] = useState(false)
   const [theme, setTheme] = useState(() =>
     themes.some(([k]) => k === localStorage.theme) ? localStorage.theme : 'ink',
@@ -567,6 +800,14 @@ function App() {
   const book = state?.book,
     index = useMemo(() => indexRows(book?.rows || [], book?.relations), [book])
   const stats = useMemo(() => analyze(book?.rows || [], book?.relations), [book])
+  function refreshPendingSuggestions() {
+    request('/api/suggestions')
+      .then((list) => setPendingSuggestions(list.filter((it) => it.status === 'pending').length))
+      .catch(() => {})
+  }
+  useEffect(() => {
+    if (state && !state.readOnly) refreshPendingSuggestions()
+  }, [state?.readOnly, state?.rev])
   useEffect(() => {
     request('/api/book')
       .then((data) => {
@@ -601,6 +842,7 @@ function App() {
   }, [tab, preset.person])
   if (!book) return <p className="empty">{error || '正在打开族谱…'}</p>
   const readOnly = state.readOnly
+  const canSuggest = !!state.canSuggest
   const root = index.ids.get(history.at(-1)) || index.roots[0]
   const close = () => {
     setModal(null)
@@ -608,6 +850,8 @@ function App() {
   }
   function nav(i, filters = {}) {
     close()
+    setPrinting(false)
+    if (i !== 2) setProof(null)
     const hash = archivePaths[i - 6] || ''
     if (hash !== location.hash && (hash || archivePaths.includes(location.hash)))
       window.history.replaceState(null, '', location.pathname + location.search + hash)
@@ -622,6 +866,7 @@ function App() {
   const person = tab === 7 && index.ids.get(preset.person)
   const editArchive = (section, item, after) => setModal({ ...archiveAction(section, item), after })
   const show = (p) => setModal({ kind: '族人详情', p })
+  const suggest = (p) => setModal({ kind: p ? '提交纠错建议' : '提交补录建议', suggestPerson: p })
   const change = (p, original, partner) =>
     setModal({
       kind: original ? '编辑关系' : partner ? '关联配偶档案' : '登记亲属',
@@ -632,7 +877,7 @@ function App() {
     })
   const kin = (p) => setModal({ kind: '查亲缘', pair: [p.id, ''] })
   const edit = (p) => setModal({ kind: index.ids.has(p.id) ? '编辑族人' : '新增族人', edit: p })
-  const add = () => edit(blank())
+  const add = () => edit(blank(null, index.ids))
   function focus(p) {
     if (p !== root) trail([...history, p.id])
     nav(0)
@@ -644,6 +889,112 @@ function App() {
   function read(n) {
     goPage(n)
     nav(2, tab >= 6 ? { from: here() } : {})
+  }
+  function openProof(p, editing = false) {
+    if (p.page) goPage(p.page)
+    close()
+    setTab(2)
+    setPreset({})
+    setProof({ id: p.id, editing })
+  }
+  const verify = (p) =>
+    put({
+      ...p,
+      review: '',
+      verified: {
+        time: Date.now(),
+        ...(p.review ? { prevReview: p.review } : {}),
+      },
+    })
+  const reopenReview = (p) => {
+    const prev = p.verified?.prevReview || '待复核'
+    put({ ...p, review: prev })
+  }
+  const proofPerson = tab === 2 && !readOnly && proof ? index.ids.get(proof.id) : null
+  async function copyForAi() {
+    if (!book.source) throw Error('当前族谱尚未关联原谱 PDF')
+    const res = await fetch('/api/source/' + book.source)
+    if (!res.ok) throw Error('未找到原谱 PDF 文件')
+    const prompt = await extractRawPrefaceForAI(await res.arrayBuffer(), book.rows, book.title)
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(prompt)
+    } else {
+      throw Error('当前浏览器不支持自动复制，请在 HTTPS 或本机地址下使用')
+    }
+  }
+  async function extractIntro() {
+    if ((!book.source && !book.rows.length) || busy || extracting) return
+    setExtracting('正在精简提取…')
+    try {
+      let enrichedCount = 0
+      const nextRows = book.rows.map((r) => {
+        const enriched = enrichRowFromBio(r)
+        if (enriched !== r) enrichedCount++
+        return enriched
+      })
+      let extras = {}
+      if (book.source) {
+        const res = await fetch('/api/source/' + book.source)
+        if (!res.ok) throw Error('未找到原谱 PDF 文件')
+        extras = await extractFromPDF(await res.arrayBuffer(), nextRows, (m) => setExtracting(m))
+      }
+      const curIntro = book.intro || {}
+      const extIntro = extras.intro || {}
+      const mergedIntro = Object.keys(extIntro).length
+        ? {
+            ...extIntro,
+            ...Object.fromEntries(
+              Object.entries(curIntro).filter(([, v]) =>
+                Array.isArray(v) ? v.length > 0 : v !== '' && v != null,
+              ),
+            ),
+          }
+        : book.intro
+      const curAtlas = book.atlas || { places: [], routes: [], articles: [], events: [] }
+      const existingTitles = new Set(curAtlas.articles.map((a) => a.title))
+      const newArticles = (extras.atlas?.articles || []).filter((a) => !existingTitles.has(a.title))
+      const needPlaces = !curAtlas.places.length && extras.atlas?.places?.length > 0
+      const mergedAtlas =
+        newArticles.length || needPlaces
+          ? {
+              ...curAtlas,
+              ...(needPlaces ? { places: extras.atlas.places, routes: extras.atlas.routes || [] } : {}),
+              ...(newArticles.length ? { articles: [...curAtlas.articles, ...newArticles] } : {}),
+            }
+          : book.atlas
+
+      const parts = [
+        enrichedCount > 0 && `${enrichedCount} 条族人生卒/字号/在世状态`,
+        !curIntro.summary && mergedIntro?.summary && '精简三段简介',
+        !curIntro.chapters?.length && mergedIntro?.chapters?.length && `${mergedIntro.chapters.length} 节目录`,
+        !curIntro.poem && mergedIntro?.poem && '现行字辈与世次对齐',
+        !curIntro.timeline?.length && mergedIntro?.timeline?.length && `${mergedIntro.timeline.length} 条精简沿革`,
+        !curIntro.rules && mergedIntro?.rules && '家规家训',
+        needPlaces && `${extras.atlas.places.length} 处迁徙地志`,
+        newArticles.length && `${newArticles.length} 篇先贤传记`,
+      ].filter(Boolean)
+
+      if (!parts.length) {
+        alert('当前族谱卷首与族人生平结构化字段均已提取完备，无需重复提取。')
+        return
+      }
+      if (
+        !confirm(
+          `自动精简提取到：${parts.join('、')}。\n仅补全当前空白字段（不覆盖已手工填写内容，也不删改生平原文），是否保存为新版本？`,
+        )
+      )
+        return
+      await save({
+        ...book,
+        rows: nextRows,
+        ...(mergedIntro ? { intro: mergedIntro } : {}),
+        ...(mergedAtlas ? { atlas: mergedAtlas } : {}),
+      })
+    } catch (e) {
+      alert(e.message)
+    } finally {
+      setExtracting('')
+    }
   }
   async function save(next, pdf, replace = false) {
     if (busy) return false
@@ -672,15 +1023,34 @@ function App() {
     }
   }
   async function put(p, positions) {
-    const rows = index.ids.has(p.id) ? book.rows.map((a) => (a.id === p.id ? p : a)) : [...book.rows, p]
-    const next = { ...book, rows }
+    let next
+    try {
+      next = applyPersonEdit(book, p)
+    } catch (e) {
+      alert(e.message)
+      return
+    }
     if (positions && book.relations && index.ids.has(p.id))
       next.relations = reindexEntries(book.relations, index.ids.get(p.id), p, positions)
-    if (await save(next)) show(p)
+    if (await save(next)) {
+      if (proof?.id === p.id && tab === 2) setProof({ id: p.id, editing: false })
+      else show(p)
+    }
   }
   const remove = (p) => {
-    if (confirm('确认删除 ' + p.name + ' 的条目和附带的配偶记载？可从修谱管理恢复历史版本。'))
-      save({ ...book, rows: book.rows.filter((a) => a.id !== p.id) })
+    const refs = analyzePersonRemoval(book, p.id)
+    const impacts = []
+    if (refs.childrenCount) impacts.push(`${refs.childrenCount} 位直系子女（将解除上代关联）`)
+    if (refs.relationsCount) impacts.push(`${refs.relationsCount} 条亲属关系`)
+    if (refs.branchRef) impacts.push('房支代表引用')
+    if (refs.placesCount) impacts.push(`${refs.placesCount} 处迁徙地点关联`)
+    if (refs.articlesCount) impacts.push(`${refs.articlesCount} 篇传记关联`)
+    if (refs.eventsCount) impacts.push(`${refs.eventsCount} 条大事记关联`)
+    const tip = impacts.length
+      ? `\n将一并解除或清理：${impacts.join('、')}。`
+      : ''
+    if (confirm(`确认删除 ${p.name} 的条目和附带的配偶记载？${tip}\n可从修谱管理恢复历史版本。`))
+      save(removePersonWithCleanup(book, p.id))
   }
   const Chart = fan ? Fan : Tree
   const switchChart = (
@@ -715,12 +1085,18 @@ function App() {
               <button
                 key={t}
                 aria-label={t}
+                title={i === 4 && pendingSuggestions > 0 ? `修谱管理（${pendingSuggestions} 条待处理建议）` : undefined}
                 aria-current={Math.min(tab, 5) === i ? 'page' : undefined}
                 className={Math.min(tab, 5) === i ? 'active' : ''}
                 onClick={() => nav(i)}
               >
                 <Icon />
                 <span>{t}</span>
+                {i === 4 && pendingSuggestions > 0 && (
+                  <em className="navBadge" aria-hidden="true">
+                    {pendingSuggestions > 99 ? '99+' : pendingSuggestions}
+                  </em>
+                )}
               </button>
             )
           })}
@@ -788,56 +1164,138 @@ function App() {
         ) : (
           <div className="empty">
             <h1>开始修谱</h1>
-            <button className="primary" onClick={() => nav(4)}>
-              <FileUp />
-              导入族谱
-            </button>{' '}
-            <button onClick={add}>新增族人</button>
+            <div className="row center emptyActions">
+              <button className="primary" onClick={() => nav(4)}>
+                <FileUp />
+                导入族谱
+              </button>
+              <button onClick={add}>
+                <UserRoundPlus />
+                新增族人
+              </button>
+            </div>
           </div>
         ))}
       {tab !== 0 && (
         <div className="scroll" ref={viewport} key={tab === 1 ? tab + '-' + JSON.stringify(preset) : tab}>
-          {tab === 1 && <Directory initial={preset} {...{ book, index, stats, show, add, readOnly }} />}
-          {tab === 2 && (
-            <Reader
-              go={goPage}
-              {...{ book, page, show }}
-              manage={readOnly ? null : () => nav(4)}
-              back={preset.from ? () => back(preset.from) : null}
-            />
+          <Suspense fallback={<p className="empty">正在加载页面…</p>}>
+          {printing ? (
+            <PrintBook book={book} index={index} readOnly={readOnly} close={() => setPrinting(false)} />
+          ) : (
+            <>
+              {tab === 1 && (
+                <Directory
+                  initial={preset}
+                  {...{ book, index, stats, show, add, readOnly, canSuggest, suggest }}
+                />
+              )}
+              {tab === 2 && (
+                <div className={'readerSplit' + (proofPerson ? ' open' : '')}>
+                  <Reader
+                    go={goPage}
+                    {...{ book, page }}
+                    show={(p) => {
+                      if (!readOnly && proofPerson) setProof({ id: p.id, editing: false })
+                      else show(p)
+                    }}
+                    manage={readOnly ? null : () => nav(4)}
+                    back={preset.from ? () => back(preset.from) : null}
+                  />
+                  {proofPerson && (
+                    <aside className="proofPanel" aria-label="同屏对照校对">
+                      <div className="row proofHead">
+                        <h3>对照校对 · {proofPerson.name}</h3>
+                        <div className="row push">
+                          <button onClick={() => setProof({ id: proofPerson.id, editing: !proof.editing })}>
+                            {proof.editing ? '查看' : '编辑'}
+                          </button>
+                          <button title="关闭校对栏" aria-label="关闭校对栏" onClick={() => setProof(null)}>
+                            <X />
+                          </button>
+                        </div>
+                      </div>
+                      <div className="proofBody">
+                        {proof.editing ? (
+                          <Editor
+                            key={proofPerson.id}
+                            initial={proofPerson}
+                            index={index}
+                            rows={book.rows}
+                            save={put}
+                            cancel={() => setProof({ id: proofPerson.id, editing: false })}
+                          />
+                        ) : (
+                          <Detail
+                            readOnly={readOnly}
+                            p={proofPerson}
+                            {...{
+                              index,
+                              show,
+                              focus,
+                              read,
+                              remove,
+                              kin,
+                              visit,
+                              change,
+                              verify,
+                              reopenReview,
+                              canSuggest,
+                              suggest,
+                            }}
+                            edit={(p) => setProof({ id: p.id, editing: true })}
+                            source={book.source}
+                          />
+                        )}
+                      </div>
+                    </aside>
+                  )}
+                </div>
+              )}
+              {tab === 3 && (
+                <Overview
+                  {...{ book, index, stats, focus, nav }}
+                  directory={(filters) => nav(1, filters)}
+                  printBook={() => setPrinting(true)}
+                />
+              )}
+              {tab === 5 && (
+                <Introduction
+                  {...{ book, stats, read, nav, readOnly, page, index, focus, extractIntro, extracting }}
+                  directory={(filters) => nav(1, filters)}
+                  edit={() => setModal({ kind: '编辑族谱简介' })}
+                />
+              )}
+              {tab === 4 && (
+                <Manage
+                  {...{ book, save, state, request, busy, index, extractIntro, extracting }}
+                  onPendingChange={setPendingSuggestions}
+                  openPerson={show}
+                  printBook={() => setPrinting(true)}
+                  review={(check = 'review') => nav(1, { check })}
+                />
+              )}
+              {tab >= 6 &&
+                (person ? (
+                  <Biography
+                    key={person.id}
+                    p={person}
+                    {...{ book, index, read, show, focus, readOnly, visit, nav }}
+                    edit={(p) => setModal({ kind: '编辑纪传', p })}
+                    backLabel={
+                      preset.from?.tab === 6 ? '返回地图' : preset.from?.tab === 8 ? '返回大事记' : undefined
+                    }
+                    back={() => back(preset.from)}
+                  />
+                ) : (
+                  <Archive
+                    {...{ book, index, tab, nav, read, visit, update }}
+                    view={preset}
+                    edit={readOnly ? null : editArchive}
+                  />
+                ))}
+            </>
           )}
-          {tab === 3 && (
-            <Overview {...{ book, index, stats, focus, nav }} directory={(filters) => nav(1, filters)} />
-          )}
-          {tab === 5 && (
-            <Introduction
-              {...{ book, stats, read, nav, readOnly, page, index, focus }}
-              directory={(filters) => nav(1, filters)}
-              edit={() => setModal({ kind: '编辑族谱简介' })}
-            />
-          )}
-          {tab === 4 && (
-            <Manage {...{ book, save, state, request, busy }} review={() => nav(1, { check: 'review' })} />
-          )}
-          {tab >= 6 &&
-            (person ? (
-              <Biography
-                key={person.id}
-                p={person}
-                {...{ book, index, read, show, focus, readOnly, visit, nav }}
-                edit={(p) => setModal({ kind: '编辑纪传', p })}
-                backLabel={
-                  preset.from?.tab === 6 ? '返回地图' : preset.from?.tab === 8 ? '返回大事记' : undefined
-                }
-                back={() => back(preset.from)}
-              />
-            ) : (
-              <Archive
-                {...{ book, index, tab, nav, read, visit, update }}
-                view={preset}
-                edit={readOnly ? null : editArchive}
-              />
-            ))}
+          </Suspense>
         </div>
       )}
       {modal && (
@@ -847,14 +1305,22 @@ function App() {
           close={close}
           back={modal.returnPair ? () => setModal({ kind: '查亲缘', pair: modal.returnPair }) : null}
         >
-          {modal.relation && !readOnly ? (
+          <Suspense fallback={<p className="empty">正在加载…</p>}>
+          {modal.suggestPerson !== undefined ? (
+            <SuggestionForm
+              person={modal.suggestPerson}
+              request={request}
+              close={close}
+              onSubmitted={() => !readOnly && refreshPendingSuggestions()}
+            />
+          ) : modal.relation && !readOnly ? (
             <RelationEditor {...modal} {...{ book, index, save, busy }} done={() => show(modal.p)} />
           ) : modal.section && !readOnly ? (
             <ArchiveEditor {...modal} {...{ book, index, save, busy, close }} />
           ) : modal.kind === '编辑纪传' && !readOnly ? (
             <StoryEditor p={modal.p} {...{ book, save, busy, close }} />
           ) : modal.kind === '编辑族谱简介' && !readOnly ? (
-            <IntroEditor {...{ book, index, save, busy, close }} />
+            <IntroEditor {...{ book, index, save, busy, close, copyForAi }} />
           ) : modal.kind === '切换主题' ? (
             <div className="themeOptions">
               <ThemeButtons
@@ -877,16 +1343,17 @@ function App() {
               <PersonList rows={index.roots} index={index} choose={focus} branch />
             </>
           ) : modal.edit ? (
-            <Editor initial={modal.edit} index={index} save={put} cancel={close} />
+            <Editor initial={modal.edit} index={index} rows={book.rows} save={put} cancel={close} />
           ) : (
             <Detail
               readOnly={readOnly}
               p={modal.p}
-              {...{ index, edit, show, focus, read, remove, kin, visit, change }}
+              {...{ index, edit, show, focus, read, remove, kin, visit, change, verify, reopenReview, canSuggest, suggest }}
+              proof={openProof}
               source={book.source}
-              verify={(p) => put({ ...p, review: '' })}
             />
           )}
+          </Suspense>
         </Drawer>
       )}
     </main>

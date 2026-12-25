@@ -55,6 +55,10 @@ if [ -n "$previous" ]; then
   systemctl stop jiapu
   trap recover ERR
   "$release/bin/node" "$release/deploy/data.mjs" backup "$data" "/var/backups/jiapu/$(basename "$release")"
+  # 仅保留最近 10 份升级备份，避免小容量云盘长期累积写满
+  if [ -d /var/backups/jiapu ]; then
+    ls -1dt /var/backups/jiapu/* 2>/dev/null | tail -n +11 | xargs -r rm -rf --
+  fi
 fi
 switch_release "$release"
 systemctl enable --now jiapu

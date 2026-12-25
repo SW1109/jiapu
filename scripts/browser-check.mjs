@@ -141,7 +141,7 @@ try {
   await page.getByLabel('首字对应世代').fill('1')
   await page.getByLabel('修谱沿革').fill('清初 | 建村 | 口述')
   await page.getByLabel('家规家训').fill('勤俭')
-  await page.locator('.introEdit summary').click()
+  await page.locator('.introEdit summary').filter({ hasText: '选取谱载房支' }).click()
   await page.locator('.rootOption input').first().check()
   await by('保存简介').click()
   await page.locator('dialog').waitFor({ state: 'detached' })

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync } from 'node:fs'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -76,7 +76,289 @@ test('隔离库验证版本冲突、授权、只读和历史访问限制', async
   assert.equal(await access(headers), true)
   assert.equal((await fetch(hosted + '/api/history', { headers })).status, 403)
   assert.equal((await fetch(hosted + '/api/history', { headers: adminHeaders })).status, 200)
+  const guest = await launch({ ...config, VIEWER_NAME: '访客', VIEWER_PASSWORD: pass })
+  const guestHeaders = login('访客', pass)
+  const view = await (await fetch(guest + '/api/book', { headers: guestHeaders })).json()
+  assert.equal(view.readOnly, true)
+  assert.equal(view.canSuggest, false)
+  for (const [path, method] of [['history', 'GET'], ['book', 'POST'], ['suggestions', 'POST']])
+    assert.equal((await fetch(guest + '/api/' + path, { method, headers: guestHeaders })).status, 403)
+  for (let i = 0; i < 5; i++)
+    assert.equal((await fetch(guest + '/', { headers: login('访客', 'wrong') })).status, 401)
+  assert.equal((await fetch(guest + '/', { headers: guestHeaders })).status, 429)
+  assert.equal((await fetch(guest + '/api/book', { headers: adminHeaders })).status, 200)
   const locked = await launch({ ...config, READ_ONLY: '1' })
   assert.equal((await fetch(locked + '/api/book', { headers: adminHeaders })).status, 401)
   assert.equal((await (await fetch(locked + '/api/book', { headers })).json()).readOnly, true)
+
+  // 验证服务端只读响应对在世、私密、内部备注、待核对说明与原谱 PDF 的强制拦截
+  const pdfBytes = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF')
+  const privateBook = {
+    title: '隐私验收谱',
+    sourcePages: 3,
+    privacy: { hideLivingDetails: true, hideReviewNotes: true, hideSourcePdf: true },
+    rows: [
+      {
+        id: 'r1',
+        name: '周公开',
+        gen: 1,
+        sex: '男',
+        parent: '',
+        rank: '始祖',
+        bio: '公开生平',
+        partners: [],
+        page: 1,
+        review: '敏感校对注记',
+        privateNote: '仅管理员可见秘密备注',
+      },
+      {
+        id: 'r2',
+        name: '周在世',
+        gen: 2,
+        sex: '男',
+        parent: 'r1',
+        rank: '长子',
+        bio: '在世隐私生平',
+        partners: [],
+        page: 2,
+        review: '',
+        living: true,
+      },
+      {
+        id: 'r3',
+        name: '周绝密',
+        gen: 2,
+        sex: '女',
+        parent: 'r1',
+        rank: '长女',
+        bio: '绝密人物生平',
+        partners: [],
+        page: 3,
+        review: '',
+        private: true,
+      },
+    ],
+    atlas: {
+      places: [],
+      routes: [],
+      articles: [{ id: 'a1', title: '周在世传', person: 'r2', date: '2000', note: '应隐藏传记', pages: [2] }],
+      events: [],
+    },
+  }
+  const latestRev = (await (await fetch(hosted + '/api/book', { headers: adminHeaders })).json()).rev
+  const savedRes = await fetch(hosted + '/api/book', {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rev: latestRev, book: privateBook, pdf: pdfBytes.toString('base64') }),
+  })
+  assert.equal(savedRes.status, 200)
+  const savedPayload = await savedRes.json()
+  const sourceHash = savedPayload.book.source
+  assert.ok(sourceHash)
+  assert.equal((await fetch(hosted + '/api/source/' + sourceHash, { headers: adminHeaders })).status, 200)
+  assert.equal((await fetch(hosted + '/api/source/' + sourceHash, { headers })).status, 403)
+  const familyText = await (await fetch(hosted + '/api/book', { headers })).text()
+  for (const leak of ['周在世', '在世隐私生平', '周绝密', '绝密人物生平', '仅管理员可见秘密备注', '敏感校对注记', '应隐藏传记']) {
+    assert.ok(!familyText.includes(leak), '只读接口泄露了：' + leak)
+  }
+
+  // 验证族人纠错投稿与管理员审核流
+  assert.equal((await (await fetch(hosted + '/api/book', { headers })).json()).canSuggest, true)
+  const badSuggest = await fetch(hosted + '/api/suggestions', {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'invalid', content: '测试' }),
+  })
+  assert.equal(badSuggest.status, 400)
+  const shortSuggest = await fetch(hosted + '/api/suggestions', {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: 'correction', content: '字' }),
+  })
+  assert.equal(shortSuggest.status, 400)
+
+  const submitRes = await fetch(hosted + '/api/suggestions', {
+    method: 'POST',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      kind: 'correction',
+      personId: 'r1',
+      personName: '周公开',
+      contact: '三房',
+      content: '原页 1 生年应为 1901 年，请核对',
+    }),
+  })
+  assert.equal(submitRes.status, 201)
+  const created = await submitRes.json()
+  assert.equal(created.status, 'pending')
+
+  // 只读端禁止读取列表或审核建议
+  assert.equal((await fetch(hosted + '/api/suggestions', { headers })).status, 403)
+  assert.equal(
+    (
+      await fetch(hosted + '/api/suggestions/' + created.id, {
+        method: 'PATCH',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'approved', resolution: '越权' }),
+      })
+    ).status,
+    403,
+  )
+
+  // 管理员查看、采纳并删除
+  const list = await (await fetch(hosted + '/api/suggestions', { headers: adminHeaders })).json()
+  assert.equal(list.length, 1)
+  assert.equal(list[0].personId, 'r1')
+  const patchRes = await fetch(hosted + '/api/suggestions/' + created.id, {
+    method: 'PATCH',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: 'approved', resolution: '已对照原谱核实' }),
+  })
+  assert.equal(patchRes.status, 200)
+  const patched = await patchRes.json()
+  assert.equal(patched.status, 'approved')
+  assert.equal(patched.resolution, '已对照原谱核实')
+  assert.equal(
+    (await fetch(hosted + '/api/suggestions/' + created.id, { method: 'DELETE', headers: adminHeaders }))
+      .status,
+    200,
+  )
+
+  // 文件只读模式（READ_ONLY=1）禁止提交建议
+  assert.equal((await (await fetch(locked + '/api/book', { headers })).json()).canSuggest, false)
+  assert.equal(
+    (
+      await fetch(locked + '/api/suggestions', {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind: 'other', content: '不应允许提交' }),
+      })
+    ).status,
+    403,
+  )
+
+  // 验证历史版本单版删除、禁止删当前版、一键清空旧版及孤立 PDF 物理回收
+  assert.equal((await fetch(hosted + '/api/history/1', { method: 'DELETE', headers })).status, 403)
+  assert.equal((await fetch(hosted + '/api/history', { method: 'DELETE', headers })).status, 403)
+  const historyBefore = await (await fetch(hosted + '/api/history', { headers: adminHeaders })).json()
+  const curRevNow = historyBefore[0].rev
+  assert.ok(historyBefore.length >= 3)
+  assert.equal(
+    (await fetch(hosted + '/api/history/' + curRevNow, { method: 'DELETE', headers: adminHeaders })).status,
+    400,
+  )
+  const delOneRes = await fetch(hosted + '/api/history/1', { method: 'DELETE', headers: adminHeaders })
+  assert.equal(delOneRes.status, 200)
+  const afterDelOne = await delOneRes.json()
+  assert.equal(afterDelOne.some((v) => v.rev === 1), false)
+
+  // 保存一版去掉原谱引用，随后清空全部旧版，确认不再被引用的 PDF 文件已被磁盘回收
+  assert.equal(existsSync(join(dir, sourceHash + '.pdf')), true)
+  const noPdfRes = await fetch(hosted + '/api/book', {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rev: curRevNow, book: { title: '无原谱版', rows: textRows(sample) } }),
+  })
+  assert.equal(noPdfRes.status, 200)
+  const clearRes = await fetch(hosted + '/api/history', { method: 'DELETE', headers: adminHeaders })
+  assert.equal(clearRes.status, 200)
+  const afterClear = await clearRes.json()
+  assert.equal(afterClear.length, 1)
+  assert.equal(existsSync(join(dir, sourceHash + '.pdf')), false)
+
+  // 验证畸形 URL 解码返回 400
+  assert.equal((await fetch(hosted + '/%E0%A4%A', { headers: adminHeaders })).status, 400)
+
+  // 验证跨站 Sec-Fetch-Site 写操作被拦截（403）
+  assert.equal(
+    (
+      await fetch(hosted + '/api/book', {
+        method: 'POST',
+        headers: { ...adminHeaders, 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
+        body: JSON.stringify({ rev: afterClear[0].rev, book: { title: '越权跨站', rows: textRows(sample) } }),
+      })
+    ).status,
+    403,
+  )
+  assert.equal(
+    (
+      await fetch(hosted + '/api/history', {
+        method: 'DELETE',
+        headers: { ...adminHeaders, 'Sec-Fetch-Site': 'cross-site' },
+      })
+    ).status,
+    403,
+  )
+
+  // 验证反代 x-real-ip 下投稿限流按客户端隔离
+  for (let i = 0; i < 15; i++) {
+    const r = await fetch(hosted + '/api/suggestions', {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json', 'x-real-ip': '203.0.113.10' },
+      body: JSON.stringify({ kind: 'other', content: '限流测试内容 ' + i }),
+    })
+    assert.equal(r.status, 201)
+  }
+  assert.equal(
+    (
+      await fetch(hosted + '/api/suggestions', {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'x-real-ip': '203.0.113.10' },
+        body: JSON.stringify({ kind: 'other', content: '超过上限的一条建议' }),
+      })
+    ).status,
+    429,
+  )
+  assert.equal(
+    (
+      await fetch(hosted + '/api/suggestions', {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json', 'x-real-ip': '203.0.113.11' },
+        body: JSON.stringify({ kind: 'other', content: '另一位族人的正常建议' }),
+      })
+    ).status,
+    201,
+  )
+
+  // 验证只读缓存随版本更新立即失效，且 family 与 viewer 的 canSuggest 互不干扰
+  const cacheIp = { 'x-real-ip': '203.0.113.20' }
+  const cacheBook1 = await (
+    await fetch(guest + '/api/book', { headers: { ...guestHeaders, ...cacheIp } })
+  ).json()
+  assert.equal(cacheBook1.canSuggest, false)
+  assert.equal(cacheBook1.book.title, '无原谱版')
+  const famBook1 = await (await fetch(guest + '/api/book', { headers: { ...headers, ...cacheIp } })).json()
+  assert.equal(famBook1.canSuggest, true)
+  assert.equal(famBook1.book.title, '无原谱版')
+  const updRes = await fetch(guest + '/api/book', {
+    method: 'POST',
+    headers: { ...adminHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rev: afterClear[0].rev, book: { title: '缓存刷新后', rows: textRows(sample) } }),
+  })
+  assert.equal(updRes.status, 200)
+  const cacheBook2 = await (
+    await fetch(guest + '/api/book', { headers: { ...guestHeaders, ...cacheIp } })
+  ).json()
+  assert.equal(cacheBook2.book.title, '缓存刷新后')
+  assert.equal(cacheBook2.canSuggest, false)
+
+  // 验证常规双账号（无 VIEWER_NAME）下防爆破锁定：错 5 次后即使密码正确也返回 429
+  for (let i = 0; i < 5; i++) {
+    assert.equal(
+      (
+        await fetch(hosted + '/api/book', {
+          headers: { ...login('admin', 'wrong-pass'), 'x-real-ip': '203.0.113.99' },
+        })
+      ).status,
+      401,
+    )
+  }
+  assert.equal(
+    (
+      await fetch(hosted + '/api/book', {
+        headers: { ...adminHeaders, 'x-real-ip': '203.0.113.99' },
+      })
+    ).status,
+    429,
+  )
 })

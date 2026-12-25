@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, BookOpen, ChevronRight, Network, PenLine, UserRound, X, ZoomIn } from 'lucide-react'
 import { cn } from './book.mjs'
 import Portrait from './Portrait.jsx'
@@ -7,6 +7,11 @@ import './biography.css'
 
 function Picture({ p, readOnly }) {
   const [preview, setPreview] = useState(false)
+  const dialogRef = useRef(null)
+  useEffect(() => {
+    const el = dialogRef.current
+    if (preview && el && !el.open) el.showModal()
+  }, [preview])
   const photo = !readOnly || p.story?.sharePortrait === true ? p.story?.portrait : ''
   return (
     <figure className="bioPicture">
@@ -19,7 +24,7 @@ function Picture({ p, readOnly }) {
           {preview && (
             <dialog
               className="bioLightbox"
-              ref={(el) => el?.showModal()}
+              ref={dialogRef}
               aria-label={p.name + '的照片'}
               onClose={() => setPreview(false)}
               onClick={(e) => {
@@ -155,6 +160,12 @@ export default function Biography({
               {p.rank && ' · ' + p.rank}
             </div>
             <h1>{p.name}</h1>
+            {!readOnly && (p.living || p.private) && (
+              <div className="badges">
+                {p.living && <span className="badge">在世</span>}
+                {p.private && <span className="badge secret">私密</span>}
+              </div>
+            )}
             <div className="bioFacts">
               {alias && <span>字号　{alias}</span>}
               {birthplace && <span>籍贯　{birthplace}</span>}
@@ -182,7 +193,34 @@ export default function Biography({
               {!!p.folio && <span className="muted">谱页 {p.folio}</span>}
             </div>
             {p.review && <p className="review">待核对 · {p.review}</p>}
+            {p.vital && (p.vital.birthDate || p.vital.deathDate || p.vital.burial) && (
+              <div className="vitalCard">
+                {(p.vital.birthDate || p.vital.deathDate) && (
+                  <div>
+                    <strong>生卒</strong>
+                    <span>
+                      {[p.vital.birthDate && '生 ' + p.vital.birthDate, p.vital.deathDate && '卒 ' + p.vital.deathDate]
+                        .filter(Boolean)
+                        .join(' · ')}
+                      {p.vital.calendar && p.vital.calendar !== '未详' ? `（${p.vital.calendar}）` : ''}
+                    </span>
+                  </div>
+                )}
+                {p.vital.burial && (
+                  <div>
+                    <strong>墓葬</strong>
+                    <span>{p.vital.burial}</span>
+                  </div>
+                )}
+              </div>
+            )}
             {p.bio.trim() ? <p>{p.bio}</p> : <p className="muted">暂无生平记载</p>}
+            {!readOnly && p.privateNote && (
+              <div className="privateNote">
+                <strong>内部备注（仅管理员可见）</strong>
+                <p>{p.privateNote}</p>
+              </div>
+            )}
           </section>
           {(!!places.length || !!related.length) && (
             <section className="bioText">

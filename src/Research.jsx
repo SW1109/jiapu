@@ -1,5 +1,5 @@
 import Insights from './Insights.jsx'
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import {
   ArrowUp,
   ArrowDown,
@@ -10,23 +10,32 @@ import {
   Users,
   BookOpen,
   Layers3,
+  Printer,
 } from 'lucide-react'
 import { cn } from './book.mjs'
 import { chronicle } from './archive.mjs'
-import { relationship, isAdopted } from './research.mjs'
+import { relationship, isAdopted, normalizeSearchText } from './research.mjs'
 import { familyPath } from './relations.mjs'
 import Portrait from './Portrait.jsx'
 
-export function Overview({ book, index, stats, directory, focus, nav }) {
+export function Overview({ book, index, stats, directory, focus, nav, printBook }) {
   const max = Math.max(1, ...stats.generations.map(([, n]) => n))
   return (
     <div className="sheet overview">
       <div className="row">
         <h1>族谱概览</h1>
-        <button className="push" onClick={() => directory({})}>
-          全部名录
-          <ChevronRight />
-        </button>
+        <div className="row push">
+          {printBook && (
+            <button onClick={printBook}>
+              <Printer />
+              打印谱书
+            </button>
+          )}
+          <button onClick={() => directory({})}>
+            全部名录
+            <ChevronRight />
+          </button>
+        </div>
       </div>
       <div className="metrics">
         {[
@@ -121,15 +130,29 @@ export function Overview({ book, index, stats, directory, focus, nav }) {
 
 export function Picker({ index, selected, set, label, exclude, query = '' }) {
   const [q, search] = useState(query)
+  const [pickGen, setPickGen] = useState('')
   const [open, toggle] = useState(!selected)
+  const gens = useMemo(
+    () => [...new Set([...index.ids.values()].map((p) => p.gen))].sort((a, b) => a - b),
+    [index],
+  )
   const value = q.trim()
+  const needle = normalizeSearchText(value)
   const options = open
     ? [...index.ids.values()].filter(
-        (p) => p.id !== exclude && (p.name.includes(value) || p.id.includes(value)),
+        (p) =>
+          p.id !== exclude &&
+          (!pickGen || p.gen === Number(pickGen)) &&
+          (!needle ||
+            normalizeSearchText(p.name).includes(needle) ||
+            normalizeSearchText(p.id).includes(needle)),
       )
     : []
   const exact = index.ids.get(value)
-  if (open && exact && exact.id !== exclude) options.unshift(...options.splice(options.indexOf(exact), 1))
+  if (open && exact && exact.id !== exclude) {
+    const pos = options.indexOf(exact)
+    if (pos > 0) options.unshift(...options.splice(pos, 1))
+  }
   return (
     <div className="picker">
       <button type="button" className="source" aria-expanded={open} onClick={() => toggle(!open)}>
@@ -151,16 +174,32 @@ export function Picker({ index, selected, set, label, exclude, query = '' }) {
       </button>
       {open && (
         <>
-          <input
-            aria-label={'查找' + label}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') e.preventDefault()
-            }}
-            type="search"
-            placeholder="输入族人姓名或编号"
-            value={q}
-            onChange={(e) => search(e.target.value)}
-          />
+          <div className="pickerRow">
+            <input
+              aria-label={'查找' + label}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.preventDefault()
+              }}
+              type="search"
+              placeholder="输入族人姓名或编号"
+              value={q}
+              onChange={(e) => search(e.target.value)}
+            />
+            {gens.length > 1 && (
+              <select
+                aria-label="按世代筛选"
+                value={pickGen}
+                onChange={(e) => setPickGen(e.target.value)}
+              >
+                <option value="">全部世代</option>
+                {gens.map((g) => (
+                  <option key={g} value={g}>
+                    第{cn(g)}世
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
           <div className="choices">
             {options.slice(0, 25).map((p) => (
               <button
@@ -170,6 +209,7 @@ export function Picker({ index, selected, set, label, exclude, query = '' }) {
                   set(p.id)
                   toggle(false)
                   search('')
+                  setPickGen('')
                 }}
               >
                 <span>
@@ -182,7 +222,9 @@ export function Picker({ index, selected, set, label, exclude, query = '' }) {
               </button>
             ))}
             {!options.length && <p>没有其他匹配的世系记录</p>}
-            {options.length > 25 && <p>仅列前 25 条，输入完整编号可精确查找。</p>}
+            {options.length > 25 && (
+              <p>显示前 25 / 共 {options.length} 位，可按世代或姓名缩小范围。</p>
+            )}
           </div>
         </>
       )}

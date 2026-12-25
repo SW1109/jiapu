@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { indexRows, validate } from '../src/model.mjs'
-import { analyze, relationship, filterRows } from '../src/research.mjs'
+import { analyze, relationship, filterRows, match, normalizeSearchText } from '../src/research.mjs'
 import { textRows, exportList } from '../src/imports.mjs'
 import Papa from 'papaparse'
 const rows = textRows(`编号,姓名,世代,上代编号,排行,配偶
@@ -55,6 +55,32 @@ test('支系与世代统计，称谓单列，组合筛选保留同名者', () =>
   assert.deepEqual(list({ branch: '8', check: 'root' }), ['8'])
   assert.deepEqual(list({ q: '林氏' }), ['1'])
   assert.deepEqual(analyze([]).generations, [])
+})
+test('繁简与异体字规范化检索，编号大小写不敏感，并统计在世或私密记录', () => {
+  assert.equal(normalizeSearchText('陳遠山'), '陈远山')
+  assert.equal(normalizeSearchText('張長安'), '张长安')
+  assert.equal(normalizeSearchText('遷徙譜載孫廣東'), '迁徙谱载孙广东')
+  const sampleRow = {
+    id: 'Ab12',
+    name: '陳遠山',
+    gen: 1,
+    sex: '男',
+    parent: '',
+    rank: '',
+    bio: '',
+    review: '',
+    partners: [{ name: '葉氏', kind: '配', bio: '' }],
+    story: { alias: '明華', birthplace: '廣東', portrait: '', events: [] },
+    living: true,
+  }
+  assert.equal(match(sampleRow, '陈远山'), true)
+  assert.equal(match(sampleRow, '叶氏'), true)
+  assert.equal(match(sampleRow, '明华'), true)
+  assert.equal(match(sampleRow, '广东'), true)
+  assert.equal(match(sampleRow, 'ab12'), true)
+  assert.equal(match(sampleRow, '王五'), false)
+  const localStats = analyze([sampleRow])
+  assert.equal(localStats.checks.find((c) => c.id === 'protected').count, 1)
 })
 test('筛选名录导出可用电子表格打开，保留引号、逗号和换行并转义公式', () => {
   const csv = exportList([{ ...rows[0], name: '=1+2', bio: '第一行,"甲"\n第二行' }])

@@ -11,8 +11,8 @@ import {
 } from 'lucide-react'
 import Portrait from './Portrait.jsx'
 import { cn } from './book.mjs'
-import { isAdopted } from './research.mjs'
-import { HALF_ARC, RADIAN, polar, sectorPath, sectorsFor } from './fan-model.mjs'
+import { isAdopted, normalizeSearchText } from './research.mjs'
+import { HALF_ARC, RADIAN, polar, sectorPath, sectorsFor, ancestorSectorsFor } from './fan-model.mjs'
 import './fan.css'
 
 function personLabel(p, size) {
@@ -72,14 +72,14 @@ function Sector({ entry, step, active, choose, focus }) {
   )
 }
 
-function Chart({ root, index, rings, choose, selected, focus, show }) {
+function Chart({ root, index, rings, choose, selected, focus, show, mode }) {
   const step = 210 / (rings.length || 1)
   return (
     <div className="fanArt">
       <svg
         viewBox="-330 -330 660 600"
         role="group"
-        aria-label={root.name + '后代扇形谱，逐世名录可查看小扇区'}
+        aria-label={root.name + (mode === 'ancestors' ? '先祖回溯扇形谱' : '后代扇形谱，逐世名录可查看小扇区')}
       >
         <g aria-hidden="true">
           <path className="fanGuide" d={sectorPath(-HALF_ARC, HALF_ARC, 96, 306)} />
@@ -93,7 +93,7 @@ function Chart({ root, index, rings, choose, selected, focus, show }) {
           {rings.map((ring, i) => (
             <g key={i}>
               <text y={132 + 54 * i} className="fanGen">
-                第{cn(root.gen + i + 1)}世
+                {mode === 'ancestors' ? '上溯' + cn(i + 1) + '代' : '第' + cn(root.gen + i + 1) + '世'}
               </text>
             </g>
           ))}
@@ -120,16 +120,25 @@ function Chart({ root, index, rings, choose, selected, focus, show }) {
 }
 
 function Descendants({ root, index, show, focus }) {
-  const [equal, setEqual] = useState(false),
+  const [mode, setMode] = useState('descendants'),
+    [equal, setEqual] = useState(false),
     [id, select] = useState(''),
     [level, setLevel] = useState(0),
     [query, search] = useState('')
-  const rings = useMemo(() => sectorsFor(root, index, equal), [root, index, equal])
+  const rings = useMemo(
+    () => (mode === 'ancestors' ? ancestorSectorsFor(root, index) : sectorsFor(root, index, equal)),
+    [root, index, equal, mode],
+  )
   const selected = rings.flat().find((e) => e.p.id === id)?.p || root
-  const current = Math.min(level, rings.length - 1)
+  const current = Math.max(0, Math.min(level, rings.length - 1))
   const [page, turn] = useState(0)
-  const entries = (rings[current] || []).filter(({ p }) =>
-    [p.name, p.id, index.ids.get(p.parent)?.name].some((x) => x?.includes(query.trim())),
+  const needle = normalizeSearchText(query)
+  const entries = (rings[current] || []).filter(
+    ({ p }) =>
+      !needle ||
+      [p.name, p.id, index.ids.get(p.parent)?.name].some(
+        (x) => x && normalizeSearchText(x).includes(needle),
+      ),
   )
   const shown = Math.max(0, Math.min(page, Math.ceil(entries.length / 20) - 1))
   const picked = useRef()
@@ -143,30 +152,62 @@ function Descendants({ root, index, show, focus }) {
   return (
     <div className="fanGrid">
       <div className="fanGraph">
-        {!!rings.length && (
-          <div className="fanScale" role="group" aria-label="扇区角度">
-            <button aria-pressed={!equal} onClick={() => setEqual(false)}>
-              按人数
-            </button>
-            <button aria-pressed={equal} onClick={() => setEqual(true)}>
-              同辈均分
-            </button>
-          </div>
-        )}
+        <div className="fanScale" role="group" aria-label="扇形谱视角">
+          <button
+            aria-pressed={mode === 'descendants'}
+            onClick={() => {
+              setMode('descendants')
+              setLevel(0)
+              select('')
+              turn(0)
+            }}
+          >
+            后代谱
+          </button>
+          <button
+            aria-pressed={mode === 'ancestors'}
+            onClick={() => {
+              setMode('ancestors')
+              setLevel(0)
+              select('')
+              turn(0)
+            }}
+          >
+            先祖谱
+          </button>
+          {mode === 'descendants' && !!rings.length && (
+            <>
+              <button aria-pressed={!equal} onClick={() => setEqual(false)}>
+                按人数
+              </button>
+              <button aria-pressed={equal} onClick={() => setEqual(true)}>
+                同辈均分
+              </button>
+            </>
+          )}
+        </div>
         {rings.length ? (
-          <Chart {...{ root, index, rings, choose, selected, focus, show }} />
+          <Chart {...{ root, index, rings, choose, selected, focus, show, mode }} />
         ) : (
           <div className="fanEmpty">
             <Portrait p={root} large />
             <h2>{root.name}</h2>
-            <p>本支暂无已关联的子女</p>
+            <p>{mode === 'ancestors' ? '暂无已关联的谱系上代或生亲' : '本支暂无已关联的子女'}</p>
           </div>
         )}
         {!!rings.length && (
           <p className="fanHint">
-            {equal ? '同一上代的子女平分扇区' : '按各支人数划分扇区，人数含本人'}
-            <span> · </span>
-            <i /> 嗣承
+            {mode === 'ancestors'
+              ? '由中心向外回溯上代与已核对生亲（父左母右）'
+              : equal
+                ? '同一上代的子女平分扇区'
+                : '按各支人数划分扇区，人数含本人'}
+            {mode === 'descendants' && (
+              <>
+                <span> · </span>
+                <i /> 嗣承
+              </>
+            )}
           </p>
         )}
       </div>
@@ -228,7 +269,9 @@ function Descendants({ root, index, show, focus }) {
               >
                 {rings.map((ring, i) => (
                   <option value={i} key={i}>
-                    第{cn(root.gen + i + 1)}世 · {ring.length} 人
+                    {mode === 'ancestors'
+                      ? `上溯第${cn(i + 1)}代 · ${ring.length} 人`
+                      : `第${cn(root.gen + i + 1)}世 · ${ring.length} 人`}
                   </option>
                 ))}
               </select>
@@ -248,7 +291,7 @@ function Descendants({ root, index, show, focus }) {
                 />
               </label>
             )}
-            {entries.slice(shown * 20, shown * 20 + 20).map(({ p, size, color }) => (
+            {entries.slice(shown * 20, shown * 20 + 20).map(({ p, size, color, relationLabel }) => (
               <div className={'fanRecord fanTone' + color} key={p.id}>
                 <button
                   aria-pressed={selected.id === p.id}
@@ -259,9 +302,10 @@ function Descendants({ root, index, show, focus }) {
                 >
                   <i />
                   <span>
-                    <b>{p.name}</b> {isAdopted(p) && <mark>嗣承</mark>}
+                    <b>{p.name}</b> {relationLabel && <mark>{relationLabel}</mark>}{' '}
+                    {isAdopted(p) && <mark>嗣承</mark>}
                     <small>
-                      {index.ids.get(p.parent).name} · {p.rank || '子女'} · {p.id}
+                      {index.ids.get(p.parent)?.name || '起点'} · {p.rank || '第' + cn(p.gen) + '世'} · {p.id}
                     </small>
                   </span>
                   {size.toLocaleString()} 人

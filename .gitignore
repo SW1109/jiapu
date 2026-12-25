@@ -9,3 +9,4 @@ tmp/
 *.run
 *.sqlite
 *.sqlite-*
+.DS_Store

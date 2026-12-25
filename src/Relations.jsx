@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Check, ChevronRight, PenLine, Plus, Trash2 } from 'lucide-react'
 import { Picker } from './Research.jsx'
 import { partnerEntry, roles } from './relations.mjs'
+import { makeId } from './model.mjs'
 import './relations.css'
 
 export function PartnerLink({ p, partner, index, show, change }) {
@@ -102,7 +103,7 @@ export function RelationEditor({ p, original, partner, index, book, save, done, 
     if (!remove) {
       let id = other
       if (create) {
-        id = 'm' + Date.now()
+        id = makeId(index.ids)
         next.rows = [
           ...book.rows,
           {

@@ -1,27 +1,43 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Check, Plus, Trash2, X } from 'lucide-react'
 import { emptyAtlas, evidenceTypes, routeNames, parsePages, updateAtlas } from './archive.mjs'
 import { cn } from './book.mjs'
 import { validate } from './model.mjs'
+import { normalizeSearchText } from './research.mjs'
 
 function PeopleField({ index, ids, change, multiple }) {
   const [q, search] = useState('')
+  const [pickGen, setPickGen] = useState('')
+  const gens = useMemo(
+    () => [...new Set([...index.ids.values()].map((p) => p.gen))].sort((a, b) => a - b),
+    [index],
+  )
   const term = q.trim()
-  const options = term
-    ? [...index.ids.values()]
-        .filter((p) => !ids.includes(p.id) && (p.name.includes(term) || p.id.includes(term)))
-        .sort((a, b) => Number(b.id === term) - Number(a.id === term))
-        .slice(0, 15)
-    : []
+  const needle = normalizeSearchText(term)
+  const matches =
+    term || pickGen
+      ? [...index.ids.values()]
+          .filter(
+            (p) =>
+              !ids.includes(p.id) &&
+              (!pickGen || p.gen === Number(pickGen)) &&
+              (!needle ||
+                normalizeSearchText(p.name).includes(needle) ||
+                normalizeSearchText(p.id).includes(needle)),
+          )
+          .sort((a, b) => Number(b.id === term) - Number(a.id === term) || a.gen - b.gen)
+      : []
+  const options = matches.slice(0, 25)
   function name(p) {
     return p.name + ' · 第' + cn(p.gen) + '世 · ' + p.id
   }
   return (
     <div className="archivePeople">
-      <label>
-        关联族人
+      <label>关联族人</label>
+      <div className="pickerRow">
         <input
           type="search"
+          aria-label="关联族人"
           value={q}
           onChange={(e) => search(e.target.value)}
           onKeyDown={(e) => {
@@ -29,8 +45,22 @@ function PeopleField({ index, ids, change, multiple }) {
           }}
           placeholder="按姓名或编号查找，待考可留空"
         />
-      </label>
-      {term && (
+        {gens.length > 1 && (
+          <select
+            aria-label="按世代筛选"
+            value={pickGen}
+            onChange={(e) => setPickGen(e.target.value)}
+          >
+            <option value="">全部世代</option>
+            {gens.map((g) => (
+              <option key={g} value={g}>
+                第{cn(g)}世
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {(term || pickGen) && (
         <div className="choices">
           {options.map((p) => (
             <button
@@ -46,6 +76,9 @@ function PeopleField({ index, ids, change, multiple }) {
             </button>
           ))}
           {!options.length && <p>没有其他匹配记录</p>}
+          {matches.length > 25 && (
+            <p>显示前 25 / 共 {matches.length} 位，可按世代或姓名缩小范围。</p>
+          )}
         </div>
       )}
       {ids.map((id) => (
@@ -56,7 +89,7 @@ function PeopleField({ index, ids, change, multiple }) {
           onClick={() => change(ids.filter((v) => v !== id))}
           title="解除关联"
         >
-          {name(index.ids.get(id))}
+          {index.ids.get(id) ? name(index.ids.get(id)) : '已移除族人 (' + id + ')'}
           <X />
         </button>
       ))}

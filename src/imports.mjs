@@ -1,6 +1,7 @@
 import Papa from 'papaparse'
 import { validate } from './model.mjs'
-import { parseBook, itemsOf, int } from './book.mjs'
+import { parseBook, extractBookExtras, buildAiPromptFromPages, enrichRowFromBio, itemsOf, int } from './book.mjs'
+import { parseGedcom } from './gedcom.mjs'
 
 export const sample =
   '编号,姓名,世代,性别,上代编号,排行,配偶,生平,字号,籍贯\nA1,陈远山,1,男,,,,,,\nA2,陈云,2,女,A1,长女,,,,'
@@ -14,8 +15,23 @@ export function tableRows(table) {
     const get = (k, alias) => String(row[column(k, alias)] ?? '').trim()
     const alias = get('字号', 'alias'),
       birthplace = get('籍贯', 'birthplace')
-    return {
+    const birthDate = get('出生日期', 'birthDate'),
+      deathDate = get('卒年', 'deathDate'),
+      calendar = get('历法', 'calendar'),
+      burial = get('墓葬', 'burial')
+    const hasVital = birthDate || deathDate || calendar || burial
+    return enrichRowFromBio({
       ...(alias || birthplace ? { story: { alias, birthplace, portrait: '', events: [] } } : {}),
+      ...(hasVital
+        ? {
+            vital: {
+              ...(birthDate ? { birthDate } : {}),
+              ...(deathDate ? { deathDate } : {}),
+              ...(calendar ? { calendar } : {}),
+              ...(burial ? { burial } : {}),
+            },
+          }
+        : {}),
       id: get('编号', 'id') || 'n' + (n + 1),
       name: get('姓名', 'name'),
       sex: get('性别', 'sex') || '未详',
@@ -28,7 +44,7 @@ export function tableRows(table) {
         .map((name) => ({ name, kind: '配', bio: '' })),
       bio: get('生平', 'bio') || get('备注', 'notes'),
       review: '',
-    }
+    })
   })
 }
 export function textRows(text) {
@@ -56,16 +72,70 @@ export async function renderPage(doc, n, canvas, scale) {
   canvas.height = viewport.height
   await page.render({ canvas, viewport }).promise
 }
-export async function readFile(file, title, status) {
+export async function extractFromPDF(data, rows = [], status = () => {}) {
+  const task = await loadPDF(data)
+  try {
+    const doc = await task.promise
+    const pages = []
+    for (let n = 1; n <= doc.numPages; n++) {
+      status('正在分析第 ' + n + ' / ' + doc.numPages + ' 页')
+      const page = await doc.getPage(n)
+      pages.push({ items: itemsOf(page, await page.getTextContent()) })
+    }
+    return extractBookExtras(pages, rows)
+  } finally {
+    await task.destroy()
+  }
+}
+export async function extractRawPrefaceForAI(data, rows = [], title = '本谱', status = () => {}) {
+  const task = await loadPDF(data)
+  try {
+    const doc = await task.promise
+    const pages = []
+    for (let n = 1; n <= doc.numPages; n++) {
+      status('正在整理第 ' + n + ' / ' + doc.numPages + ' 页')
+      const page = await doc.getPage(n)
+      pages.push({ items: itemsOf(page, await page.getTextContent()) })
+    }
+    return buildAiPromptFromPages(pages, rows, title)
+  } finally {
+    await task.destroy()
+  }
+}
+function validateImportedTable(title, rows, existingIds) {
+  try {
+    return { book: validate({ title, rows }), appendOnly: false }
+  } catch (standaloneErr) {
+    if (existingIds && existingIds.size > 0) {
+      try {
+        const book = validate({ title, rows }, { externalIds: existingIds })
+        const localIds = new Set(rows.map((r) => r.id))
+        const externalParents = rows.filter(
+          (r) => r.parent && !localIds.has(r.parent) && existingIds.has(r.parent),
+        ).length
+        return { book, appendOnly: true, externalParents }
+      } catch (appendErr) {
+        if (appendErr.message.includes('重复')) throw appendErr
+        throw standaloneErr
+      }
+    }
+    throw standaloneErr
+  }
+}
+export async function readFile(file, title, status, existingIds) {
   if (file.size > 40 * 1024 * 1024) throw Error('请选择 40 MB 以内的文件')
   const ext = file.name.split('.').pop().toLowerCase()
   if (ext === 'json') return { book: validate(JSON.parse(await file.text())) }
+  if (ext === 'ged') {
+    const parsed = parseGedcom(await file.text(), title)
+    return { book: validate(parsed.book), warnings: parsed.warnings }
+  }
   if (ext === 'xlsx') {
     const { readSheet } = await import('read-excel-file/browser')
-    return { book: validate({ title, rows: tableRows(await readSheet(file)) }) }
+    return validateImportedTable(title, tableRows(await readSheet(file)), existingIds)
   }
-  if (ext === 'csv' || ext === 'txt') return { book: validate({ title, rows: textRows(await file.text()) }) }
-  if (ext !== 'pdf') throw Error('请选择 PDF、Excel、CSV、TXT 或 JSON 文件')
+  if (ext === 'csv' || ext === 'txt') return validateImportedTable(title, textRows(await file.text()), existingIds)
+  if (ext !== 'pdf') throw Error('请选择 PDF、Excel、CSV、TXT、GEDCOM（.ged）或 JSON 文件')
   const task = await loadPDF(await file.arrayBuffer())
   let worker
   try {
@@ -101,7 +171,13 @@ export async function readFile(file, title, status) {
     const result = parseBook(pages)
     if (result.rows.length)
       return {
-        book: validate({ title: result.title, rows: result.rows, sourcePages: doc.numPages }),
+        book: validate({
+          title: result.title,
+          rows: result.rows,
+          sourcePages: doc.numPages,
+          ...(result.intro ? { intro: result.intro } : {}),
+          ...(result.atlas ? { atlas: result.atlas } : {}),
+        }),
         pdf: file,
       }
     if (pages.some((p) => !p.items.length)) {
@@ -162,6 +238,10 @@ export function exportList(rows) {
           '待核对说明',
           '字号',
           '籍贯',
+          '出生日期',
+          '卒年',
+          '历法',
+          '墓葬',
         ],
         ...rows.map((p) => [
           p.id,
@@ -177,6 +257,10 @@ export function exportList(rows) {
           p.review,
           p.story?.alias,
           p.story?.birthplace,
+          p.vital?.birthDate,
+          p.vital?.deathDate,
+          p.vital?.calendar,
+          p.vital?.burial,
         ]),
       ],
       { escapeFormulae: true },

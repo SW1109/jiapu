@@ -71,8 +71,22 @@
   font-size: 16px;
   line-height: 2;
   color: var(--fg);
-  margin: 17px 0 24px;
+  margin: 17px 0 14px;
   text-align: justify;
+  white-space: pre-line;
+}
+.summaryToggle {
+  border: none;
+  background: transparent;
+  padding: 0;
+  min-height: 30px;
+  margin-bottom: 14px;
+  color: var(--accent);
+  font-size: 14px;
+}
+.summaryToggle:enabled:hover {
+  text-decoration: underline;
+  border-color: transparent;
 }
 .introHero .row button {
   min-height: 46px;
@@ -283,6 +297,26 @@
   gap: 10px;
   font-size: 26px;
 }
+.poemHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.poemHead h2 {
+  margin: 0;
+}
+.genStatus {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
 .poem {
   display: grid;
   grid-template-columns: repeat(10, 1fr);
@@ -290,6 +324,7 @@
   margin: 20px 0 0;
 }
 .poem button {
+  position: relative;
   display: grid;
   place-items: center;
   gap: 1px;
@@ -297,6 +332,33 @@
   background: var(--bg);
   border-radius: 6px;
   color: var(--green);
+}
+.poem button.currentGen {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--paper));
+  color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.poem button .genTag {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on);
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.poem button em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.2;
+}
+.poem button.currentGen em {
+  color: var(--accent);
 }
 .poem button:disabled {
   opacity: 1;
@@ -313,6 +375,30 @@
 }
 .poem small {
   font-size: 12px;
+}
+.aiAssist {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.aiAssist summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--green);
+}
+.aiAssist p {
+  margin: 8px 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.aiAssist textarea {
+  margin: 10px 0;
+}
+.aiStatus {
+  color: var(--green);
+  font-weight: 500;
 }
 .timeBlock {
   margin-top: 34px;
@@ -356,6 +442,7 @@
 }
 .timeBlock p {
   margin-top: 4px;
+  white-space: pre-line;
 }
 .timeBlock button {
   padding: 5px 8px;
@@ -586,9 +673,11 @@
   color: var(--accent);
 }
 .houseRules p {
-  font: 20px/2.2 var(--serif);
-  letter-spacing: 3px;
+  font: 16px/1.9 var(--serif);
+  letter-spacing: 1px;
   color: var(--fg);
+  white-space: pre-line;
+  text-align: left;
 }
 .houseRules button {
   color: var(--green);

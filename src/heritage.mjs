@@ -65,15 +65,75 @@ export function poemChars(poem = '') {
   return Array.from(poem.replace(/[\s\p{P}]/gu, ''))
 }
 
-// Only accept explicit four-digit birth years. Do not derive dates from age, reign names or partners.
-export function birthYear(p) {
-  const text = p.bio.replace(/\s/g, '')
-  const m = text.match(/(?:^|[^子女妻夫父母])生[于於]([一二三四五六七八九〇零○0-9]{4})年/u)
-  if (!m) return null
+// 统计全谱最高频姓氏及各世有效姓名首字（辈字），反推字辈诗首字对应的世代
+export function inferFirstGen(poem, rows) {
+  const chars = poemChars(poem)
+  if (!chars.length || !Array.isArray(rows) || !rows.length) return null
+  const surnameCounts = new Map()
+  for (const r of rows) {
+    if (!r?.name) continue
+    const ch = Array.from(r.name.trim())[0]
+    if (ch && !/^[名不未长次三四五六七八九十之]/.test(ch)) {
+      surnameCounts.set(ch, (surnameCounts.get(ch) || 0) + 1)
+    }
+  }
+  const surname = [...surnameCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
+  if (!surname) return null
+
+  const valid = []
+  for (const r of rows) {
+    if (!r?.name || !Number.isInteger(r.gen)) continue
+    const trimmed = r.name.trim()
+    const rest = trimmed.startsWith(surname) ? trimmed.slice(surname.length) : ''
+    if (rest.length >= 2 && !/^(名讳|不详|未详|长|次|三|四|五|六|七|八|九|之)/.test(rest)) {
+      valid.push({ gen: r.gen, ch: Array.from(rest)[0] })
+    }
+  }
+  if (valid.length < 3) return null
+
+  let bestStart = null
+  let bestScore = 0
+  let secondScore = 0
+  for (let start = 1; start <= 60; start++) {
+    let score = 0
+    for (const { gen, ch } of valid) {
+      const idx = gen - start
+      if (idx >= 0 && idx < chars.length && chars[idx] === ch) score++
+    }
+    if (score > bestScore) {
+      secondScore = bestScore
+      bestScore = score
+      bestStart = start
+    } else if (score > secondScore) {
+      secondScore = score
+    }
+  }
+  if (bestScore >= 3 && (bestScore >= secondScore * 1.5 || bestScore - secondScore >= 3)) {
+    return bestStart
+  }
+  return null
+}
+
+// Only accept explicit four-digit birth years. Prefer structured vital.birthDate before falling back to bio text.
+function parseYearDigits(str) {
   const year = Number(
-    m[1].replace(/[零○]/g, '〇').replace(/[〇一二三四五六七八九]/g, (c) => '〇一二三四五六七八九'.indexOf(c)),
+    str.replace(/[零○]/g, '〇').replace(/[〇一二三四五六七八九]/g, (c) => '〇一二三四五六七八九'.indexOf(c)),
   )
   return year >= 1000 && year <= new Date().getFullYear() ? year : null
+}
+export function birthYear(p) {
+  const rawVital = p.vital?.birthDate?.replace(/\s/g, '')
+  if (rawVital) {
+    const vm = rawVital.match(/^([一二三四五六七八九〇零○0-9]{4})(?:年|[-/.]|$)/u)
+    if (vm) {
+      const y = parseYearDigits(vm[1])
+      if (y) return y
+    }
+  }
+  const text = (p.bio || '').replace(/\s/g, '')
+  const m = text.match(/(?:^|[^子女妻夫父母])生[于於]([一二三四五六七八九〇零○0-9]{4})年/u)
+  if (!m) return null
+  return parseYearDigits(m[1])
 }
 export const sexKey = (p) => (p.sex === '男' || p.sex === '女' ? p.sex : '未详')
 export function summarize(rows) {

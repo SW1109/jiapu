@@ -1,11 +1,7 @@
 import React, { useMemo, useDeferredValue, useRef } from 'react'
 import {
-  ArrowLeft,
   ArrowUpRight,
   ChevronRight,
-  MapPinned,
-  BookUser,
-  CalendarRange,
   PenLine,
   Plus,
   MapPin,
@@ -15,47 +11,12 @@ import MigrationMap from './MigrationMap.jsx'
 import Portrait from './Portrait.jsx'
 import { cn } from './book.mjs'
 import { chronicle, routeNames, emptyAtlas } from './archive.mjs'
-import './archive.css'
+import { normalizeSearchText } from './research.mjs'
+import { sections, ArchiveLinks } from './ArchiveNav.jsx'
 
-export const sections = [
-  ['迁徙地图', MapPinned],
-  ['人物纪传', BookUser],
-  ['家族大事记', CalendarRange],
-]
-export function ArchiveLinks({ book, nav, tab }) {
-  const atlas = book.atlas || emptyAtlas
-  const hints = useMemo(
-    () =>
-      tab
-        ? []
-        : [
-            atlas.places.length ? atlas.places.length + ' 处地名 · 迁徙与联修' : '寻访故地与支派',
-            atlas.articles.length ? atlas.articles.length + ' 篇传记 · 族人生平' : '族人生平与照片',
-            chronicle(book).length + ' 条沿革与事迹',
-          ],
-    [tab, book, atlas],
-  )
-  return (
-    <div className={tab ? 'archiveSwitch' : 'archiveLinks'}>
-      {tab && (
-        <button aria-label="返回卷首" onClick={() => nav(5)}>
-          <ArrowLeft />
-          <span>卷首</span>
-        </button>
-      )}
-      {sections.map(([name, Icon], i) => (
-        <button key={name} onClick={() => nav(i + 6)} aria-current={tab === i + 6 ? 'page' : undefined}>
-          <Icon />
-          <span>
-            <b>{name}</b>
-            {!tab && <small>{hints[i]}</small>}
-          </span>
-          {!tab && <ChevronRight />}
-        </button>
-      ))}
-    </div>
-  )
-}
+export { sections, ArchiveLinks }
+
+const hasNeedle = (text, needle) => !needle || (!!text && normalizeSearchText(text).includes(needle))
 
 function Pages({ pages, book, read }) {
   if (!pages?.length) return null
@@ -78,12 +39,13 @@ function PlaceView({ atlas, view, update, book, read, index, visit, edit }) {
   const detail = useRef(null)
   const core = atlas.places.filter((p) => !p.extended)
   const term = (view.placeSearch || '').trim()
+  const needle = normalizeSearchText(term)
   const full = !!term || view.full || !core.length
   const places = full ? atlas.places : core
   const hits = term
     ? places.filter((p) =>
         [p.name, p.region, p.former, p.note, ...(p.people || []).map((id) => index.ids.get(id)?.name)].some(
-          (text) => text?.includes(term),
+          (text) => hasNeedle(text, needle),
         ),
       )
     : places
@@ -267,9 +229,10 @@ function More({ total, view, update }) {
 
 function Biographies({ book, atlas, index, visit, edit, view, update, read }) {
   const term = useDeferredValue(view.q || '').trim()
+  const needle = normalizeSearchText(term)
   const filter = view.filter || ''
   const articles = atlas.articles.filter((a) =>
-    [a.title, a.note, a.date, index.ids.get(a.person)?.name].some((t) => t?.includes(term)),
+    [a.title, a.note, a.date, index.ids.get(a.person)?.name].some((t) => hasNeedle(t, needle)),
   )
   const active = articles.find((a) => a.id === view.article) || articles[0]
   const change = (a) => edit('articles', a, (r) => update({ article: r?.id, q: '' }))
@@ -282,9 +245,9 @@ function Biographies({ book, atlas, index, visit, edit, view, update, read }) {
         if (filter === 'portrait' && !s?.portrait) return false
         if (filter === 'event' && !s?.events.length) return false
         return (
-          !term ||
-          [p.name, p.id, p.bio, s?.alias, s?.birthplace].some((t) => t?.includes(term)) ||
-          s?.events.some((e) => e.note.includes(term) || e.title.includes(term))
+          !needle ||
+          [p.name, p.id, p.bio, s?.alias, s?.birthplace].some((t) => hasNeedle(t, needle)) ||
+          s?.events.some((e) => hasNeedle(e.note, needle) || hasNeedle(e.title, needle))
         )
       })
       .sort(
@@ -293,7 +256,7 @@ function Biographies({ book, atlas, index, visit, edit, view, update, read }) {
           (b.story?.events.length || 0) - (a.story?.events.length || 0) ||
           b.bio.length - a.bio.length,
       )
-  }, [book, atlas, filter, term])
+  }, [book, atlas, filter, needle])
   return (
     <>
       <div className="archiveTitle">
@@ -348,7 +311,7 @@ function Biographies({ book, atlas, index, visit, edit, view, update, read }) {
             <p>{active.note}</p>
             <div className="row">
               <Pages pages={active.pages} {...{ book, read }} />
-              {active.person && (
+              {active.person && index.ids.get(active.person) && (
                 <button className="push" onClick={() => visit(index.ids.get(active.person))}>
                   {index.ids.get(active.person).name} · 个人纪传
                   <ChevronRight />
@@ -397,6 +360,7 @@ function Biographies({ book, atlas, index, visit, edit, view, update, read }) {
 function Chronicle({ book, index, read, visit, edit, view, update, nav, atlas }) {
   const data = useMemo(() => chronicle(book), [book])
   const term = useDeferredValue(view.q || '').trim()
+  const needle = normalizeSearchText(term)
   const rows = data.filter(
     (e) =>
       (!view.filter || e.category === view.filter) &&
@@ -408,7 +372,7 @@ function Chronicle({ book, index, read, visit, edit, view, update, nav, atlas })
         e.former,
         index.ids.get(e.person)?.name,
         ...(e.people || []).map((id) => index.ids.get(id)?.name),
-      ].some((t) => t?.includes(term)),
+      ].some((t) => hasNeedle(t, needle)),
   )
   const known = rows.filter((e) => e.year != null).length
   const change = (e) =>
@@ -479,7 +443,7 @@ function Chronicle({ book, index, read, visit, edit, view, update, nav, atlas })
                       查看地图
                     </button>
                   )}
-                  {e.person && (
+                  {e.person && index.ids.get(e.person) && (
                     <button onClick={() => visit(index.ids.get(e.person))}>
                       {index.ids.get(e.person).name} · 纪传
                       <ChevronRight />

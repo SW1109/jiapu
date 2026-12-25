@@ -1,0 +1,240 @@
+.printView {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+.printBar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px var(--pad);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.printBar select {
+  min-height: 40px;
+  min-width: 120px;
+  width: auto;
+  padding: 6px 10px 6px 12px;
+}
+.printOpt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.printOpt input[type='checkbox'] {
+  width: auto;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+.printSheet {
+  width: min(920px, calc(100% - 32px));
+  margin: 22px auto 48px;
+  padding: 36px 42px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  font-family: var(--serif);
+}
+.printView[data-orient='landscape'] .printSheet {
+  width: min(1160px, calc(100% - 32px));
+}
+.printCover {
+  text-align: center;
+  padding-bottom: 20px;
+  border-bottom: 2px solid var(--line);
+  margin-bottom: 24px;
+}
+.printCover h1 {
+  margin: 0;
+  font-size: 32px;
+  letter-spacing: 0.14em;
+}
+.printSub {
+  margin: 8px 0 4px;
+  font-size: 16px;
+  color: var(--muted);
+}
+.printMotto {
+  margin: 8px 0;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+}
+.printMeta {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  font-family: var(--sans);
+}
+.printSection {
+  margin-top: 26px;
+}
+.printSection > h2 {
+  margin: 0 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  font-size: 20px;
+  break-after: avoid;
+}
+.printBlock {
+  margin-bottom: 16px;
+  break-inside: avoid;
+}
+.printBlock h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.printPre {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.75;
+}
+.printPoem {
+  margin: 4px 0;
+  font-size: 18px;
+  line-height: 1.9;
+  letter-spacing: 0.08em;
+}
+.printNote {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.printGenGroup {
+  margin-top: 18px;
+}
+.printGenTitle {
+  margin: 0 0 10px;
+  padding: 4px 10px;
+  background: var(--panel);
+  border-left: 3px solid var(--accent);
+  font-size: 16px;
+  break-after: avoid;
+}
+.printGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.printView[data-orient='landscape'] .printGrid {
+  grid-template-columns: 1fr 1fr;
+}
+.printEntry {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.printEntryHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.printEntryHead strong {
+  font-size: 17px;
+}
+.printEntryHead span {
+  font-size: 13px;
+  color: var(--muted);
+  font-family: var(--sans);
+}
+.printPage {
+  margin-left: auto;
+}
+.printEntryMeta {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+  font-family: var(--sans);
+}
+.printEntryBio {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.printPartners {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.printTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-family: var(--sans);
+}
+.printTable th,
+.printTable td {
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.printTable tr {
+  break-inside: avoid;
+}
+@media (max-width: 720px) {
+  .printSheet {
+    padding: 20px 16px;
+  }
+}
+@media print {
+  header,
+  .noPrint,
+  dialog {
+    display: none !important;
+  }
+  main,
+  .scroll,
+  .printView {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .printSheet {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    color: #111 !important;
+  }
+  .printCover {
+    border-bottom-color: #333;
+  }
+  .printSub,
+  .printMeta,
+  .printNote,
+  .printEntryHead span,
+  .printEntryMeta {
+    color: #444 !important;
+  }
+  .printGenTitle {
+    background: #f5f5f5 !important;
+    border-left-color: #333 !important;
+  }
+  .printEntry,
+  .printTable th,
+  .printTable td {
+    border-color: #bbb !important;
+  }
+}

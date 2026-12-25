@@ -43,6 +43,7 @@ try {
   for (const path of [
     'server.mjs',
     'src/model.mjs',
+    'src/privacy.mjs',
     'src/book.mjs',
     'src/archive.mjs',
     'src/relations.mjs',
