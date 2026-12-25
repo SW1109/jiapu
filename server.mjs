@@ -27,8 +27,10 @@ const host = process.env.HOST_IP || '127.0.0.1',
   password = process.env.BOOK_PASSWORD,
   adminPassword = process.env.ADMIN_PASSWORD
 const dual = process.env.JIAPU_DUAL_AUTH === '1'
-if (dual && (!password || password.length < 12 || !adminPassword || adminPassword.length < 12 || password === adminPassword))
-  throw Error('请设置两个不同的访问密码，每个至少 12 位')
+// 仅允许本机反代的多账号部署显式开启族人查阅 PIN，管理员仍须使用长密码。
+const familyPin = host === '127.0.0.1' && process.env.JIAPU_ALLOW_FAMILY_PIN === '1' && /^\d{4}$/.test(password || '')
+if (dual && (!password || (password.length < 12 && !familyPin) || !adminPassword || adminPassword.length < 12 || password === adminPassword))
+  throw Error('请设置不同的访问密码，管理员密码至少 12 位，族人密码至少 12 位或使用已启用的四位 PIN')
 if (host !== '127.0.0.1' && (!password || password.length < 12))
   throw Error('开放网络访问前请设置至少 12 位的 BOOK_PASSWORD')
 mkdirSync(dir, { recursive: true })
@@ -211,6 +213,7 @@ if (process.argv[2] === '--import') {
   const viewer = dual && VIEWER_NAME && login(VIEWER_NAME, VIEWER_PASSWORD)
   const admin = dual && !forceReadOnly && login('admin', adminPassword)
   const sessionCookieName = 'jiapu_session'
+  const loggedOutCookieName = 'jiapu_logged_out'
   const sessionTtlMs = 30 * 24 * 60 * 60 * 1000
   const sessionSecret = password
     ? createHash('sha256')
@@ -266,16 +269,19 @@ if (process.argv[2] === '--import') {
   const isSecureRequest = (req) =>
     Boolean(req.socket.encrypted) ||
     String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase() === 'https'
-  const setSessionCookie = (res, req, value, maxAgeSeconds) => {
+  const formatCookie = (req, name, value, maxAgeSeconds) => {
     const parts = [
-      `${sessionCookieName}=${value}`,
+      `${name}=${value}`,
       'HttpOnly',
       'Path=/',
       'SameSite=Lax',
       `Max-Age=${maxAgeSeconds}`,
     ]
     if (isSecureRequest(req)) parts.push('Secure')
-    res.setHeader('Set-Cookie', parts.join('; '))
+    return parts.join('; ')
+  }
+  const setSessionCookies = (res, cookies) => {
+    res.setHeader('Set-Cookie', cookies)
   }
   const readRawBody = async (req, limit) => {
     let size = 0
@@ -364,7 +370,11 @@ if (process.argv[2] === '--import') {
         return res.end(renderLoginScript())
       }
       if (url.pathname === '/api/logout' && req.method === 'POST') {
-        setSessionCookie(res, req, '', 0)
+        const ttl = Math.floor(sessionTtlMs / 1000)
+        setSessionCookies(res, [
+          formatCookie(req, sessionCookieName, '', 0),
+          formatCookie(req, loggedOutCookieName, '1', ttl),
+        ])
         return send({ ok: true })
       }
       if (url.pathname === '/api/login' && req.method === 'POST') {
@@ -407,7 +417,10 @@ if (process.argv[2] === '--import') {
           return send('账号或密码不正确', 401)
         }
         failures.delete(lock.userKey)
-        setSessionCookie(res, req, signSession(matchedRole), Math.floor(sessionTtlMs / 1000))
+        setSessionCookies(res, [
+          formatCookie(req, sessionCookieName, signSession(matchedRole), Math.floor(sessionTtlMs / 1000)),
+          formatCookie(req, loggedOutCookieName, '', 0),
+        ])
         if (isForm) {
           res.writeHead(303, { Location: '/' })
           return res.end()
@@ -415,8 +428,13 @@ if (process.argv[2] === '--import') {
         return send({ ok: true, role: matchedRole })
       }
       const hasAuthHeader = Boolean(req.headers.authorization)
+      const loggedOut = password ? parseCookie(req.headers.cookie, loggedOutCookieName) === '1' : false
+      const cookieRole = password ? verifySession(req) : null
       let role = null
-      if (password && hasAuthHeader) {
+      if (cookieRole) {
+        // 优先信任签名会话 Cookie，避免浏览器残留的旧 Basic 缓存覆盖新切换的身份
+        role = cookieRole
+      } else if (password && hasAuthHeader && !loggedOut) {
         // 先校验锁定状态再放行认证，避免正确密码绕过防爆破冷却；仅信任本机反向代理传入的客户端地址。
         const ip = clientIp(req)
         const now = Date.now()
@@ -431,8 +449,6 @@ if (process.argv[2] === '--import') {
           recordFailure(lock.userKey, now)
           recordFailure(lock.ipKey, now)
         }
-      } else if (password) {
-        role = verifySession(req)
       }
       if (url.pathname === '/login' && req.method === 'GET') {
         if (!password || role) {
@@ -448,7 +464,7 @@ if (process.argv[2] === '--import') {
         if (
           req.method === 'GET' &&
           !url.pathname.startsWith('/api/') &&
-          !hasAuthHeader &&
+          (!hasAuthHeader || loggedOut) &&
           String(req.headers.accept || '').includes('text/html')
         ) {
           res.writeHead(302, { Location: '/login' })

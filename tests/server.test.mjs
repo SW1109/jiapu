@@ -456,9 +456,43 @@ test('隔离库验证版本冲突、授权、只读和历史访问限制', async
     429,
   )
 
-  // 退出登录清除 Cookie
-  const logoutRes = await fetch(guest + '/api/logout', { method: 'POST' })
+  // 退出登录清除 Cookie 并写入退出标记，压制浏览器残留的旧 Basic Auth 缓存
+  const logoutRes = await fetch(guest + '/api/logout', { method: 'POST', headers })
   assert.equal(logoutRes.status, 200)
-  assert.match(logoutRes.headers.get('set-cookie') || '', /Max-Age=0/)
+  const logoutCookies = logoutRes.headers.getSetCookie()
+  assert.ok(logoutCookies.some((c) => c.startsWith('jiapu_session=;') && c.includes('Max-Age=0')))
+  assert.ok(logoutCookies.some((c) => c.startsWith('jiapu_logged_out=1')))
   assert.equal((await fetch(guest + '/api/book', { headers: { Cookie: 'jiapu_session=tampered.sig' } })).status, 401)
+
+  // 携带旧 family Basic 头 + 退出标记 Cookie 时，/login 应正常返回 200，/ 应跳回 /login
+  const ghostLoginRes = await fetch(guest + '/login', {
+    redirect: 'manual',
+    headers: { ...headers, Cookie: 'jiapu_logged_out=1', Accept: 'text/html' },
+  })
+  assert.equal(ghostLoginRes.status, 200)
+  const ghostHomeRes = await fetch(guest + '/', {
+    redirect: 'manual',
+    headers: { ...headers, Cookie: 'jiapu_logged_out=1', Accept: 'text/html' },
+  })
+  assert.equal(ghostHomeRes.status, 302)
+  assert.equal(ghostHomeRes.headers.get('location'), '/login')
+
+  // 重新登录为 admin 后，即便仍携带旧 family Basic 头，也应优先识别为 admin
+  const switchAdminRes = await fetch(guest + '/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-real-ip': '203.0.113.34' },
+    body: JSON.stringify({ username: 'admin', password: admin }),
+  })
+  assert.equal(switchAdminRes.status, 200)
+  const switchCookies = switchAdminRes.headers.getSetCookie()
+  assert.ok(switchCookies.some((c) => c.startsWith('jiapu_logged_out=;') && c.includes('Max-Age=0')))
+  const switchedSession = switchCookies.find((c) => c.startsWith('jiapu_session=')).split(';')[0]
+  const mixedBook = await (
+    await fetch(guest + '/api/book', { headers: { ...headers, Cookie: switchedSession } })
+  ).json()
+  assert.equal(mixedBook.readOnly, false)
+  assert.equal(
+    (await fetch(guest + '/api/history', { headers: { ...headers, Cookie: switchedSession } })).status,
+    200,
+  )
 })
