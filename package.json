@@ -1,0 +1,38 @@
+{
+  "name": "jiapu",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "start": "node server.mjs",
+    "build": "vite build && node scripts/assets.mjs",
+    "dev": "npm run build && npm start",
+    "lan": "node scripts/lan.mjs",
+    "test:browser": "node scripts/browser-check.mjs",
+    "test:reader": "node scripts/reader-check.mjs",
+    "test:archive": "node scripts/archive-check.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@tesseract.js-data/chi_sim": "^1.0.0",
+    "d3-selection": "^3.0.1",
+    "d3-zoom": "^3.0.1",
+    "family-chart": "^0.9.0",
+    "lucide-react": "^1.96.0",
+    "page-flip": "2.0.7",
+    "papaparse": "^5.7.2",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "read-excel-file": "^9.3.32",
+    "tesseract.js": "^7.0.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.6"
+  },
+  "private": true
+}

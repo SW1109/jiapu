@@ -1,0 +1,19 @@
+Made with Natural Earth. All Natural Earth vector and raster data are public domain.
+https://www.naturalearthdata.com/about/terms-of-use/
+
+atlas-relief.webp
+The shaded relief, inland water bodies, river lines and land mask derive from
+Natural Earth 1:10m physical data. This local texture uses a plate carrée grid
+at 60 pixels per degree, covering 83°E to 142°E and 15°N to 56°N. It is cropped,
+coloured by terrain roughness, shaded and composited with the water layers.
+No administrative boundaries or route records are embedded.
+
+Shaded Relief (SR_HR, v2.0.0)
+https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/
+
+Natural Earth Vector
+https://github.com/nvkelso/natural-earth-vector
+geojson/ne_10m_land.geojson
+geojson/ne_10m_lakes.geojson
+geojson/ne_10m_rivers_lake_centerlines.geojson
+

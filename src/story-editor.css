@@ -1,0 +1,89 @@
+.storyEditor {
+  overflow-wrap: anywhere;
+}
+.storyEditor .storyPerson strong {
+  font: 600 26px/1.35 var(--serif);
+}
+.storyPhoto {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding-block: 12px 6px;
+}
+.storyPhoto img {
+  width: 23%;
+  max-height: 128px;
+  object-fit: contain;
+  background: var(--bg);
+  border-radius: 6px;
+}
+.storyPhoto input[hidden] {
+  display: none;
+}
+.storyPhoto button {
+  font-size: 14px;
+  padding: 8px 10px;
+}
+.storyPhoto p {
+  margin-top: 6px;
+}
+.storyEditor p:not(.review) {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.storyEditor .storyShare {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  cursor: pointer;
+  margin: 0 0 4px;
+  min-height: 38px;
+  color: var(--green);
+}
+.storyShare input[type='checkbox'] {
+  margin: 0;
+  flex-shrink: 0;
+}
+.storyEditor .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.storyEditor h3 {
+  margin-bottom: 3px;
+}
+.storyEditor input,
+.storyEditor textarea,
+.storyEditor button {
+  scroll-margin-block: 96px;
+}
+.storyEvent {
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  margin: 12px 0;
+}
+.storyEvent .row {
+  gap: 5px;
+}
+.storyEvent button {
+  width: 44px;
+  padding: 0;
+}
+.storyEvent label {
+  margin-top: 6px;
+  font-size: 14px;
+}
+.storyEvent textarea {
+  margin-bottom: 0;
+}
+.storyEditor .storyAdd {
+  color: var(--green);
+  border-style: dashed;
+  width: 100%;
+  margin-top: 9px;
+}
+.storyEditor .formEnd {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-block: 12px;
+}

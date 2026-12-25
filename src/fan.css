@@ -1,0 +1,493 @@
+.fanShell {
+  --fanA: #24655f;
+  --fanB: #a35139;
+  --fanC: #485b87;
+  --fanD: #896329;
+  --fanE: #68567f;
+  --fanF: #4e6b40;
+  --fanTip: #a83925;
+  --fanFocus: #132e44;
+  background-color: var(--bg);
+  background-size: 100% 100%;
+  background-position: center;
+  background-image: var(--wash);
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+[data-theme='sky'] .fanShell {
+  --fanA: #2a57aa;
+  --fanB: #146c75;
+  --fanC: #6253ad;
+  background-size: 100% 100%;
+}
+[data-theme='dark'] .fanShell {
+  --fanA: #84d2bb;
+  --fanB: #e9b479;
+  --fanC: #b3c7ed;
+  --fanD: #ecacac;
+  --fanE: #d5beef;
+  --fanF: #c8dc8c;
+  --fanTip: #ffbc8c;
+  --fanFocus: #fff7cc;
+}
+.fanTone0 {
+  --tone: var(--fanA);
+}
+.fanTone1 {
+  --tone: var(--fanB);
+}
+.fanTone2 {
+  --tone: var(--fanC);
+}
+.fanTone3 {
+  --tone: var(--fanD);
+}
+.fanTone4 {
+  --tone: var(--fanE);
+}
+.fanTone5 {
+  --tone: var(--fanF);
+}
+.fanBar .fanBranchIcon {
+  display: none;
+}
+.fanBar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+  margin: 20px var(--pad) 8px calc(var(--pad) + 188px);
+}
+.fanBar button {
+  min-width: 44px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  padding: 0 10px;
+}
+.fanBar button:last-child {
+  min-width: 0;
+  max-width: 280px;
+}
+.fanBar span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.fanBody {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 12px var(--pad) 28px;
+}
+.fanGrid {
+  max-width: 1260px;
+  margin: auto;
+  display: grid;
+  gap: clamp(20px, 4vw, 74px);
+  grid-template-columns: minmax(0, 1fr) clamp(330px, 29vw, 398px);
+  align-items: start;
+  min-height: 100%;
+}
+.fanGraph {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  align-self: center;
+}
+.fanScale {
+  display: flex;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  border-radius: 24px;
+  padding: 2px;
+  gap: 2px;
+}
+.fanScale button {
+  padding: 4px 20px;
+  border: 0;
+  border-radius: 22px;
+  font-size: 14px;
+  background: none;
+  color: var(--muted);
+}
+.fanScale button[aria-pressed='true'] {
+  color: var(--on);
+  background: var(--green);
+}
+.fanArt {
+  position: relative;
+  width: min(100%, max(500px, calc((100dvh - var(--header) - 230px) * 1.05)));
+  margin: 12px 0 8px;
+  container-type: inline-size;
+}
+.fanArt > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  text-anchor: middle;
+}
+.fanGuide {
+  stroke: var(--gold);
+  fill: var(--panel);
+  stroke-width: 1.2;
+}
+.fanTick {
+  stroke: var(--gold);
+  stroke-width: 1.5;
+}
+.fanGen {
+  fill: var(--fg);
+  font: 600 19px var(--serif);
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.fanSegment {
+  cursor: pointer;
+  outline: 0;
+}
+.fanSegment .fanSlice {
+  stroke: var(--paper);
+  stroke-width: 1.8px;
+  fill: var(--tone);
+}
+.fanSegment.ring1 .fanSlice {
+  fill: color-mix(in srgb, var(--tone) 35%, var(--paper));
+}
+.fanSegment.ring2 .fanSlice {
+  fill: color-mix(in srgb, var(--tone) 16%, var(--paper));
+}
+.fanSegment:hover .fanSlice,
+.fanSegment.selected .fanSlice,
+.fanSegment:focus-visible .fanSlice {
+  stroke: var(--fanFocus);
+  stroke-width: 4px;
+}
+.fanSegment.selected .fanSlice {
+  stroke-width: 6px;
+}
+.fanSegment:hover,
+.fanSegment:focus-visible {
+  filter: drop-shadow(0 2px 3px #10262844);
+}
+.fanCaption {
+  pointer-events: none;
+  fill: var(--fg);
+  font: 600 21px var(--serif);
+}
+.fanCaption .narrow {
+  font-size: 18px;
+}
+.ring0 .fanCaption {
+  fill: var(--on);
+}
+.fanCount {
+  font:
+    normal 16px 'Microsoft YaHei',
+    sans-serif;
+}
+.fanAdopted,
+.fanHint i {
+  fill: var(--fanTip);
+  pointer-events: none;
+}
+.fanHint i {
+  display: inline-block;
+  width: 15px;
+  height: 4px;
+  background: var(--fanTip);
+  vertical-align: middle;
+  border-radius: 4px;
+}
+.fanHint {
+  background: var(--panel);
+  border-radius: 24px;
+  padding: 4px 16px;
+  font-size: 13px;
+  color: var(--fg);
+}
+.fanCore {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 27.5%;
+  aspect-ratio: 1;
+  min-height: 0;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 0 0 4px var(--gold),
+    var(--shadow);
+  padding: 0;
+}
+.fanCore .portrait {
+  width: 42%;
+  height: 42%;
+}
+.fanCore b {
+  font: 600 4.4cqw var(--serif);
+  max-width: 90%;
+  margin: 1cqw 0 0.3cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fanCore span {
+  color: var(--muted);
+  font-size: max(11px, 2.5cqw);
+}
+.fanEmpty {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  min-height: 300px;
+  background: var(--panel);
+  border-radius: 18px;
+  padding: 30px;
+  margin: 18px auto;
+}
+.fanInfo {
+  display: grid;
+  gap: 16px;
+  margin: auto 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fanInfo section {
+  padding: 22px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.fanPerson,
+.fanLinks,
+.fanListHead,
+.fanRoster h3,
+.fanRecord,
+.fanSearch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fanPerson h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fanInfo small {
+  font-size: 13px;
+  color: var(--muted);
+  display: block;
+}
+.fanMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 20px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.fanMetrics div + div {
+  border-left: 1px solid var(--line);
+}
+.fanMetrics b {
+  display: block;
+  font-size: 23px;
+  line-height: 1.25;
+  color: var(--green);
+  margin-bottom: 4px;
+}
+.fanLinks button {
+  flex: 1;
+  padding: 8px;
+}
+.fanListHead {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.fanRoster h3 {
+  margin: 0;
+  gap: 6px;
+}
+.fanListHead select {
+  padding: 6px 8px;
+  font-size: 14px;
+}
+.fanSearch {
+  margin: 6px 0;
+  position: relative;
+}
+.fanSearch svg {
+  position: absolute;
+  left: 10px;
+  color: var(--muted);
+}
+.fanSearch input {
+  padding-left: 36px;
+}
+.fanRecord {
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+.fanRecord button {
+  background: transparent;
+  border: none;
+  padding: 10px 4px;
+  gap: 8px;
+  font-size: 14px;
+  justify-content: flex-start;
+}
+.fanRecord button:hover,
+.fanRecord button[aria-pressed='true'] {
+  background: var(--bg);
+}
+.fanRecord button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.fanRecord button:last-child {
+  width: 44px;
+  justify-content: center;
+}
+.fanRecord i {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 5px;
+  height: 32px;
+  border-radius: 4px;
+  background: var(--tone);
+}
+.fanRecord span {
+  text-align: left;
+  flex: 1;
+  white-space: normal;
+}
+.fanRecord b {
+  font: 600 19px var(--serif);
+}
+.fanRecord mark {
+  padding: 2px 5px;
+}
+@media (max-width: 880px) {
+  .fanGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .fanBody {
+    padding-inline: 12px;
+  }
+  .fanArt {
+    width: min(100%, 560px);
+  }
+  .fanInfo {
+    width: min(100%, 560px);
+    margin: 0 auto;
+  }
+  .fanInfo section {
+    padding: 16px;
+  }
+  .fanHint {
+    font-size: 12px;
+    padding: 4px 8px;
+  }
+  .fanScale button {
+    padding-inline: 14px;
+  }
+  .fanCount {
+    font-size: 19px;
+  }
+  .fanCaption {
+    font-size: 24px;
+  }
+  .fanShell,
+  [data-theme='sky'] .fanShell {
+    background-size: cover;
+    background-position: 24% center;
+  }
+  .fanGen {
+    font-size: 21px;
+  }
+}
+@media (max-width: 470px) {
+  .fanBar {
+    gap: 4px;
+    margin-right: 12px;
+  }
+  .fanBar button {
+    padding: 0 6px;
+  }
+  .fanBar button:last-child {
+    min-width: 44px;
+  }
+  .fanBar:has(button:nth-child(3)) span,
+  .fanBar:has(button:nth-child(3)) button:last-child svg:last-child {
+    display: none;
+  }
+  .fanBar:has(button:nth-child(3)) .fanBranchIcon {
+    display: block;
+  }
+  .fanMetrics {
+    padding: 12px 0;
+  }
+}
+@media (max-width: 360px) {
+  .fanBar {
+    margin-left: auto;
+  }
+  .fanBar span,
+  .fanBar button:last-child svg:last-child {
+    display: none;
+  }
+  .fanBar .fanBranchIcon {
+    display: block;
+  }
+}
+@media (max-width: 355px) {
+  .fanBar:has(button:nth-child(3)) {
+    margin-bottom: 56px;
+  }
+  .fanBar:has(button:nth-child(3)) button:first-child {
+    position: absolute;
+    right: 12px;
+    top: 72px;
+  }
+}
+@media (min-width: 881px) {
+  .fanRoster {
+    max-height: max(280px, calc(100dvh - var(--header) - 410px));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .fanListHead {
+    position: sticky;
+    top: -22px;
+    z-index: 1;
+    background: var(--paper);
+    padding: 12px 0;
+    margin-top: -12px;
+  }
+}
+.fanScale button:active,
+.fanBar button:active,
+.fanRecord button:active {
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.fanEmpty {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

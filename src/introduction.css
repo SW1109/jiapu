@@ -1,0 +1,607 @@
+.scroll:has(.introPage) {
+  padding: 0;
+  background: var(--paper);
+}
+.introPage {
+  --inset: max(var(--pad), (100% - 1150px) / 2);
+  min-height: 100%;
+  background: var(--paper);
+}
+.introHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 4%;
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  padding: 54px var(--inset) 48px;
+  background-image: var(--wash);
+  background-position: center;
+  background-size: 100% 100%;
+  border-bottom: 1px solid var(--line);
+}
+.introHero:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    102deg,
+    var(--paper) 2%,
+    color-mix(in srgb, var(--paper) 84%, transparent) 46%,
+    transparent 85%
+  );
+}
+.introKicker {
+  display: flex;
+  align-items: center;
+  color: var(--green);
+  gap: 13px;
+  letter-spacing: 2px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.introKicker span {
+  flex-shrink: 0;
+  font-weight: bold;
+}
+.introKicker i {
+  height: 13px;
+  width: 1px;
+  background: var(--gold);
+}
+.introHero h1 {
+  font: normal clamp(56px, 5.8vw, 86px)/1.15 var(--title);
+  letter-spacing: 0.075em;
+  margin: 15px 0 7px;
+  overflow-wrap: anywhere;
+}
+[data-theme='sky'] .introHero h1 {
+  font-size: clamp(46px, 5vw, 70px);
+  font-weight: bold;
+}
+.introHero h2 {
+  font-size: clamp(19px, 1.85vw, 26px);
+  letter-spacing: 3px;
+  color: var(--accent);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.introHero p {
+  font-size: 16px;
+  line-height: 2;
+  color: var(--fg);
+  margin: 17px 0 24px;
+  text-align: justify;
+}
+.introHero .row button {
+  min-height: 46px;
+  padding: 10px 20px;
+}
+.introHero .row .editIntro {
+  background: transparent;
+  border-color: transparent;
+  color: var(--green);
+  padding: 0 10px;
+  font-size: 14px;
+}
+.introHero .row .editIntro:hover {
+  text-decoration: underline;
+}
+.volume {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  perspective: 1100px;
+  min-height: 0;
+}
+.boundBook {
+  font-size: clamp(190px, 18vw, 256px);
+  width: 1em;
+  aspect-ratio: 0.717;
+  transform: rotateX(12deg) rotateY(-12deg) rotateZ(7deg);
+  position: relative;
+  transition: transform 0.35s;
+  border-radius: 0.012em;
+  box-shadow:
+    0 0.024em 0 #203739,
+    -0.03em 0.08em 0.08em #1419105e,
+    -0.1em 0.2em 0.16em #20291842;
+}
+.volume:hover .boundBook {
+  transform: rotateX(5deg) rotateY(-7deg) rotateZ(4deg) translateY(-4px);
+}
+.boundBook:after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 0.058em;
+  transform: skewX(-22deg);
+  transform-origin: top left;
+  background: repeating-linear-gradient(#cdbfa2, #fff9e6 2px, #c9b88f 3px);
+  border-bottom: 0.013em solid #102d31;
+  border-radius: 0.005em;
+}
+.bookBoard {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid #0b302c;
+  background-color: #1a4646;
+  background-image:
+    linear-gradient(
+      100deg,
+      #cbe5d41c,
+      #142c3914 70%,
+      #112f3199 91%,
+      #0a1d1da8 92%,
+      #cee0bf15 94%,
+      transparent
+    ),
+    repeating-linear-gradient(0deg, transparent, #a5c6b815 1px, transparent 2px),
+    repeating-linear-gradient(90deg, transparent, #82917a35 2px, transparent 3px);
+  box-shadow:
+    inset 0.009em 0 0.015em #abc5ab77,
+    inset 0 0.004em 0.009em #ccdfbd88,
+    inset -0.01em 0 0.01em #0a1f20bf;
+  overflow: hidden;
+}
+[data-theme='sky'] .bookBoard {
+  background-color: #244d82;
+}
+.bookBoard:before {
+  position: absolute;
+  content: '';
+  inset: 20% 0 0;
+  background: url('/ink.webp') 22% bottom / auto 100%;
+  mix-blend-mode: luminosity;
+  opacity: 0.19;
+  mask-image: linear-gradient(transparent, #000);
+}
+.bookThreads {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 7%;
+  border-left: 0.008em solid #e2cf9f;
+  filter: drop-shadow(1px 1px 1px #0009);
+}
+.bookThreads i {
+  position: absolute;
+  inset: 7% 0 auto -0.009em;
+  background: #f5dfad;
+  height: 0.009em;
+}
+.bookThreads i:before {
+  content: '';
+  position: absolute;
+  left: -0.005em;
+  top: -0.004em;
+  background: #ddc080;
+  width: 0.019em;
+  height: 0.018em;
+  border-radius: 100%;
+  box-shadow: 0 0 0 1px #122827;
+}
+.bookThreads i:nth-child(2) {
+  top: 35%;
+}
+.bookThreads i:nth-child(3) {
+  top: 64%;
+}
+.bookThreads i:nth-child(4) {
+  top: 92%;
+}
+.bookLabel {
+  position: absolute;
+  top: 6%;
+  left: 9%;
+  font:
+    600 var(--letter-size)/1.4 'STKaiti',
+    'KaiTi',
+    serif;
+  letter-spacing: 0.1em;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  padding: 0.37em 0.12em;
+  background: #f4e7c7;
+  outline: 1.5px solid #654935;
+  outline-offset: -0.095em;
+  color: #232a26;
+  border-radius: 1px;
+  text-overflow: ellipsis;
+  max-height: 80%;
+  overflow: hidden;
+  box-shadow: 1px 1px 4px #081a19aa;
+}
+.bookImprint {
+  font:
+    bold 0.078em/1.4 'KaiTi',
+    serif;
+  position: absolute;
+  bottom: 8%;
+  left: 13%;
+  padding: 0 0.13em;
+  color: #ffe4bb;
+  background: #a5412e;
+  outline: 1px solid #ffdfb5;
+  outline-offset: -2px;
+  border-radius: 3px;
+  transform: rotate(-5deg);
+}
+.introNumbers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) auto;
+  width: 100%;
+  padding: 24px var(--inset);
+  border-width: 0 0 1px;
+  border-radius: 0;
+  gap: 0;
+  background: var(--bg);
+}
+.introNumbers span {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  color: var(--muted);
+  border-right: 1px solid var(--line);
+  justify-content: center;
+}
+.introNumbers span:first-child {
+  justify-content: flex-start;
+}
+.introNumbers span:last-child {
+  padding-left: clamp(22px, 5vw, 76px);
+  color: var(--green);
+  border: 0;
+  gap: 8px;
+}
+.introNumbers strong {
+  color: var(--fg);
+  font:
+    600 32px/1.2 Georgia,
+    serif;
+}
+.introNumbers:hover strong {
+  color: var(--accent);
+}
+.introColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  gap: clamp(34px, 6vw, 100px);
+  padding: 40px var(--inset) 60px;
+}
+.introColumns h2 {
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 26px;
+}
+.poem {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 9px;
+  margin: 20px 0 0;
+}
+.poem button {
+  display: grid;
+  place-items: center;
+  gap: 1px;
+  padding: 8px 0;
+  background: var(--bg);
+  border-radius: 6px;
+  color: var(--green);
+}
+.poem button:disabled {
+  opacity: 1;
+  background: none;
+  border-color: transparent;
+  color: var(--muted);
+}
+.poem button:hover:enabled {
+  color: var(--accent);
+  box-shadow: var(--shadow);
+}
+.poem b {
+  font: 600 26px/1.35 var(--serif);
+}
+.poem small {
+  font-size: 12px;
+}
+.timeBlock {
+  margin-top: 34px;
+}
+.timeBlock:first-child {
+  margin-top: 0;
+}
+.timeBlock ol {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.timeBlock li {
+  display: grid;
+  grid-template-columns: 108px 1fr auto;
+  gap: 14px;
+  position: relative;
+  align-items: start;
+  margin-left: 6px;
+  padding: 0 0 26px 22px;
+  border-left: 1px solid var(--line);
+}
+.timeBlock li:before {
+  position: absolute;
+  content: '';
+  left: -6px;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  background: var(--paper);
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--paper);
+  background-color: var(--gold);
+}
+.timeBlock time {
+  font-family: var(--serif);
+  font-weight: bold;
+  color: var(--accent);
+  font-size: 17px;
+}
+.timeBlock p {
+  margin-top: 4px;
+}
+.timeBlock button {
+  padding: 5px 8px;
+  min-height: 34px;
+  font-size: 13px;
+  color: var(--green);
+}
+.timeBlock button svg {
+  width: 15px;
+}
+.chapterBlock {
+  border-left: 1px solid var(--line);
+  padding-left: clamp(24px, 3vw, 48px);
+}
+.chapterBlock button {
+  width: 100%;
+  font-size: 15px;
+  border: 0;
+  padding: 7px 0;
+  gap: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chapterBlock button i {
+  flex: 1;
+  border-top: 1px dotted var(--line);
+}
+.chapterBlock button span {
+  color: var(--muted);
+  font-family: Georgia, serif;
+}
+.chapterBlock .moreChapters {
+  background: var(--bg);
+  margin-top: 14px;
+  color: var(--green);
+}
+.introEdit small {
+  display: block;
+  color: var(--muted);
+  margin: 5px 0;
+}
+@media (max-width: 1000px) {
+  .introHero {
+    grid-template-columns: minmax(0, 1fr) 30%;
+    padding-block: 36px;
+  }
+  .introHero .row button {
+    padding: 9px 12px;
+  }
+  .introHero p {
+    font-size: 15px;
+  }
+  .poem {
+    gap: 5px;
+  }
+  .introColumns {
+    gap: 28px;
+  }
+  .introNumbers span {
+    gap: 6px;
+  }
+  .introNumbers strong {
+    font-size: 27px;
+  }
+}
+@media (max-width: 760px) {
+  .introHero {
+    display: block;
+    padding-block: 26px;
+    position: relative;
+  }
+  .introHero:before {
+    background: linear-gradient(95deg, var(--paper), color-mix(in srgb, var(--paper) 80%, transparent));
+  }
+  .introHero h1,
+  [data-theme='sky'] .introHero h1 {
+    font-size: clamp(32px, 9vw, 54px);
+    margin: 15px 0 10px;
+  }
+  .introHero h2 {
+    font-size: 17px;
+    letter-spacing: 1px;
+  }
+  .volume {
+    position: absolute;
+    right: 8%;
+    top: 32px;
+  }
+  .boundBook {
+    font-size: clamp(69px, 19vw, 92px);
+  }
+  .introHero section {
+    padding-top: 0;
+  }
+  .introHero h1,
+  .introHero h2,
+  .introKicker {
+    width: 68%;
+  }
+  .introKicker {
+    display: block;
+    font-size: 12px;
+    letter-spacing: 0.3px;
+  }
+  .introKicker span {
+    display: block;
+    margin-bottom: 5px;
+  }
+  .introHero p {
+    font-size: 14px;
+    margin: 26px 0 18px;
+  }
+  .introHero .row button {
+    font-size: 14px;
+    padding: 8px;
+    gap: 4px;
+    min-height: 43px;
+  }
+  .introHero .row .editIntro {
+    padding: 0 2px;
+    font-size: 13px;
+  }
+  .introHero section {
+    min-height: 135px;
+  }
+  .introHero h1:last-of-type:not(:has(+ h2)) {
+    min-height: 83px;
+  }
+  .introNumbers {
+    padding-block: 18px;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .introNumbers span,
+  .introNumbers span:last-child {
+    font-size: 12px;
+    flex-direction: column;
+    justify-content: center;
+    padding: 0;
+    gap: 4px;
+  }
+  .introNumbers strong {
+    font-size: 23px;
+  }
+  .introNumbers span:last-child svg:last-child {
+    display: none;
+  }
+  .introColumns {
+    display: block;
+    padding-block: 25px;
+  }
+  .introColumns h2 {
+    font-size: 22px;
+  }
+  .poem {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .timeBlock li {
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+  }
+  .timeBlock li div {
+    grid-area: 2/1/3/3;
+  }
+  .chapterBlock {
+    padding: 22px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+.rootOption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rootOption input[type='checkbox'] {
+  margin: 0;
+  min-width: 16px;
+}
+.clanBlock {
+  margin-top: 36px;
+}
+.clanBlock > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.clanBlock button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  gap: 3px;
+  padding: 10px;
+}
+.clanBlock button b {
+  font: 600 20px var(--serif);
+}
+.clanBlock small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.clanBlock button svg {
+  position: absolute;
+  right: 9px;
+  top: 12px;
+  width: 16px;
+  color: var(--gold);
+}
+.houseRules {
+  position: relative;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  outline: 1px solid var(--gold);
+  outline-offset: -8px;
+  margin-top: 30px;
+  padding: 28px 22px;
+  text-align: center;
+}
+.houseRules h2 {
+  justify-content: center;
+  font-size: 23px;
+  letter-spacing: 4px;
+  color: var(--accent);
+}
+.houseRules p {
+  font: 20px/2.2 var(--serif);
+  letter-spacing: 3px;
+  color: var(--fg);
+}
+.houseRules button {
+  color: var(--green);
+  font-size: 14px;
+  margin-top: 14px;
+  background: transparent;
+  border: none;
+}
+@media (max-width: 980px) {
+  .clanBlock > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .houseRules p {
+    letter-spacing: 1px;
+  }
+}

@@ -1,0 +1,221 @@
+.migration-map {
+  --mm-settle: #9f3925;
+  --mm-branch: #09584b;
+  --mm-joint: #89550a;
+  --mm-paper: #f3ebd2;
+  --mm-grid: #384337;
+  container-type: inline-size;
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+[data-theme='sky'] .migration-map {
+  --mm-settle: #244dbc;
+  --mm-branch: #006053;
+  --mm-joint: #97471a;
+  --mm-paper: #b2cae7;
+  --mm-grid: #213b5f;
+}
+[data-theme='dark'] .migration-map {
+  --mm-settle: #ffcf8d;
+  --mm-branch: #acdec3;
+  --mm-joint: #ffa899;
+  --mm-paper: #1d3835;
+  --mm-grid: #ece6d2;
+}
+.mm-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(276px, 52cqw, 534px);
+  isolation: isolate;
+  overflow: clip;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  background-color: var(--mm-paper);
+  color: var(--mm-grid);
+}
+.mm-stage:focus-visible {
+  outline-offset: -3px;
+}
+.mm-stage.is-zoomed {
+  touch-action: none;
+  cursor: grab;
+}
+.mm-stage.is-zoomed:active {
+  cursor: grabbing;
+}
+.mm-stage > svg {
+  position: absolute;
+  inset: 0;
+}
+.mm-relief {
+  opacity: 0.88;
+}
+[data-theme='sky'] .mm-relief {
+  mix-blend-mode: luminosity;
+  opacity: 0.62;
+}
+[data-theme='dark'] .mm-relief {
+  mix-blend-mode: overlay;
+  opacity: 0.72;
+}
+.mm-grid path {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.2;
+  stroke-width: 0.7;
+  stroke-dasharray: 3 4;
+}
+.mm-grid text,
+.mm-north,
+.mm-distance {
+  fill: currentColor;
+  font:
+    12px 'Microsoft YaHei',
+    sans-serif;
+  paint-order: stroke;
+}
+.mm-grid text,
+.mm-distance text,
+.mm-north text {
+  stroke: var(--mm-paper);
+  stroke-opacity: 0.6;
+  stroke-width: 2px;
+}
+.mm-grid text {
+  opacity: 0.75;
+  font-size: 10px;
+}
+.migration-map .settle {
+  color: var(--mm-settle);
+}
+.migration-map .branch {
+  color: var(--mm-branch);
+}
+.migration-map .collaboration {
+  color: var(--mm-joint);
+}
+.mm-road.branch path:nth-child(2) {
+  stroke-dasharray: 6 5;
+}
+.mm-road.collaboration path:nth-child(2) {
+  stroke-dasharray: 1 6;
+}
+.mm-pin {
+  cursor: pointer;
+  color: var(--mm-settle);
+}
+.mm-stage .mm-cluster {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 32px;
+  min-height: 32px;
+  background: var(--green);
+  color: var(--on);
+  font-weight: bold;
+  border-radius: 50%;
+  border: 2px solid var(--paper);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--green) 33%, transparent);
+  padding: 0;
+  cursor: zoom-in;
+}
+.mm-stage .mm-cluster:hover {
+  background: var(--accent);
+}
+.mm-stage .mm-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 0 3px;
+  min-height: 31px;
+  background: var(--paper);
+  border: 1px solid color-mix(in srgb, var(--green) 52%, var(--paper));
+  border-radius: 5px;
+  font: bold 17px/1.5 var(--serif);
+  box-shadow: 0 2px 6px #241b1333;
+}
+.mm-label span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.mm-stage .mm-label[aria-pressed='true'],
+.mm-stage .mm-label:hover {
+  background: var(--mm-settle);
+  border-color: var(--on);
+  color: var(--on);
+  z-index: 1;
+}
+.mm-footer,
+.mm-actions,
+.mm-legend,
+.mm-legend span {
+  display: flex;
+  align-items: center;
+}
+.mm-footer {
+  padding: 6px 12px 6px 20px;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+}
+.mm-legend {
+  gap: 20px;
+  font-size: 14px;
+}
+.mm-legend span {
+  gap: 7px;
+  white-space: nowrap;
+}
+.mm-legend i {
+  width: 28px;
+  border-top: 3px solid;
+}
+.mm-legend .branch i {
+  border-top-style: dashed;
+}
+.mm-legend .collaboration i {
+  border-top-style: dotted;
+}
+.mm-actions button {
+  padding: 0;
+  width: 42px;
+  min-height: 40px;
+  border-color: transparent;
+}
+.mm-actions button:enabled:hover {
+  background: var(--bg);
+}
+@container (max-width: 520px) {
+  .mm-stage .mm-label {
+    font-size: 15px;
+    min-height: 30px;
+  }
+  .mm-footer {
+    padding: 5px 6px 5px 9px;
+  }
+  .mm-legend {
+    font-size: 12px;
+    gap: 8px;
+  }
+  .mm-legend span {
+    gap: 4px;
+  }
+  .mm-legend i {
+    width: 17px;
+  }
+  .mm-actions button {
+    width: 37px;
+  }
+}
+@container (max-width: 286px) {
+  .mm-footer {
+    justify-content: center;
+  }
+}

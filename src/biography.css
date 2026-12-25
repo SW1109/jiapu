@@ -1,0 +1,271 @@
+.scroll:has(.biography) {
+  padding: 0;
+}
+.biography {
+  --gutter: max(var(--pad), (100% - 1150px) / 2);
+  min-height: 100%;
+  overflow-wrap: anywhere;
+  background: var(--paper);
+}
+.bioHero {
+  padding: 12px var(--gutter) 36px;
+  border-bottom: 1px solid var(--line);
+  background-image:
+    linear-gradient(90deg, var(--paper), color-mix(in srgb, var(--paper) 86%, transparent) 46%, transparent),
+    var(--wash);
+  background-position: center;
+  background-size: 100% auto;
+}
+.bioToolbar button {
+  padding-inline: 0;
+  background: transparent;
+  border: none;
+}
+.bioToolbar button.push {
+  padding-inline: 14px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.bioIdentity {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr auto;
+  gap: clamp(18px, 3vw, 48px);
+  margin-top: 16px;
+}
+.bioPicture {
+  margin: 0;
+  position: relative;
+  width: clamp(116px, 11vw, 152px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--gold);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  padding: 5px;
+}
+.bioPicture > button,
+.bioPicture > button img,
+.bioPicture .portrait {
+  display: block;
+  border-radius: 50%;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  padding: 0;
+}
+.bioPicture figcaption,
+.bioPicture > button svg.lucide {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  background: var(--paper);
+  color: var(--green);
+  border: 1px solid var(--gold);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.bioPicture > button svg.lucide {
+  left: 83%;
+  bottom: 0;
+  width: 34px;
+  height: 34px;
+  padding: 6px;
+}
+dialog.bioLightbox {
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  border-radius: 10px;
+}
+.bioLightbox img {
+  display: block;
+  max-width: 96vw;
+  max-height: 90dvh;
+}
+.bioLightbox button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  border-radius: 50%;
+}
+.bioByline,
+.bioText b,
+.bioTimeline b {
+  letter-spacing: 2px;
+  color: var(--accent);
+}
+.bioIdentity h1 {
+  margin: 5px 0 12px;
+  font: normal clamp(48px, 4.8vw, 72px)/1.15 var(--title);
+  letter-spacing: 0.07em;
+}
+[data-theme='sky'] .bioIdentity h1 {
+  font-size: clamp(36px, 4.2vw, 52px);
+  font-weight: bold;
+}
+.bioFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  font-size: 14px;
+}
+.bioBody {
+  padding: 34px var(--gutter) 60px;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(270px, 1fr);
+  gap: clamp(28px, 5vw, 74px);
+}
+.bioBody h2 {
+  font-size: 26px;
+  letter-spacing: 2px;
+}
+.bioBody section + section {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.bioBody .bioCite {
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--green);
+  gap: 6px;
+}
+.bioBody .bioCite:hover {
+  color: var(--accent);
+}
+.bioCite svg.lucide {
+  width: 16px;
+}
+.bioText > p:not(.review, .muted) {
+  margin-top: 12px;
+  color: var(--fg);
+  font-size: 17px;
+  line-height: 2;
+  text-align: justify;
+}
+.bioText h2 + .row {
+  margin-top: 8px;
+}
+.bioTimeline ol {
+  padding-left: 6px;
+  list-style: none;
+}
+.bioTimeline li {
+  position: relative;
+  border-left: 1px solid var(--line);
+  padding: 0 0 20px 22px;
+}
+.bioTimeline li::before {
+  position: absolute;
+  content: '';
+  left: -6px;
+  top: 12px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--paper);
+  background: var(--gold);
+}
+.bioTimeline .row {
+  min-height: 36px;
+}
+.bioTimeline h3 {
+  margin: 5px 0;
+}
+.bioTimeline p {
+  color: var(--fg);
+  font-size: 15px;
+}
+.bioFamily {
+  border-left: 1px solid var(--line);
+  padding-left: clamp(22px, 3vw, 40px);
+}
+.bioFamily h3 {
+  font:
+    normal 14px/1.5 'Microsoft YaHei',
+    'PingFang SC',
+    sans-serif;
+  color: var(--muted);
+  margin: 14px 0 3px;
+}
+.bioFamily strong {
+  font: bold 19px/1.5 var(--serif);
+}
+.bioLink,
+.bioPartner {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 9px 0;
+}
+.bioLink span {
+  font-size: 13px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.bioLink svg.lucide {
+  width: 16px;
+  color: var(--gold);
+}
+@media (max-width: 880px) {
+  .bioIdentity {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .bioActions {
+    grid-column: 1 / -1;
+  }
+  .bioHero {
+    padding-block: 8px 22px;
+    background-size: cover;
+  }
+}
+@media (max-width: 720px) {
+  .bioBody .bioCite {
+    min-height: 44px;
+  }
+  .bioBody {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 24px 36px;
+  }
+  .bioFamily {
+    border-left: none;
+    border-top: 1px solid var(--line);
+    padding: 20px 0 0;
+  }
+  .bioBody h2 {
+    font-size: 22px;
+  }
+  .bioText > p:not(.review, .muted) {
+    font-size: 16px;
+  }
+  .bioPicture {
+    width: clamp(76px, 23vw, 108px);
+    padding: 3px;
+  }
+  .bioByline,
+  .bioFacts {
+    font-size: 13px;
+    letter-spacing: 0;
+    gap: 4px 12px;
+  }
+  .bioIdentity h1,
+  [data-theme='sky'] .bioIdentity h1 {
+    font-size: clamp(28px, 8.5vw, 44px);
+    margin-block: 4px 8px;
+  }
+  .bioActions button {
+    flex: 1;
+    padding-inline: 8px;
+  }
+}

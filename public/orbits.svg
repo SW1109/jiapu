@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="820" viewBox="0 0 1440 820" preserveAspectRatio="none">
+  <defs>
+    <path id="spark" d="M0 -13 C1 -3 3 -1 10 0 C3 1 1 3 0 13 C-1 3 -3 1 -10 0 C-3 -1 -1 -3 0 -13Z"/>
+    <g id="star"><circle r="9" fill="#fff" opacity=".55"/><use xlink:href="#spark" fill="#efa32f" stroke="#fff" stroke-width="1.6"/></g>
+    <g id="point"><circle r="5" fill="#fff"/><circle r="2.7" fill="#79a6ed"/></g>
+    <g id="cluster" fill="white">
+      <circle cx="10" cy="58" r="2"/><circle cx="183" cy="40" r="2.6"/>
+      <circle cx="60" cy="21" r="3.2"/><circle cx="87" cy="68" r="2"/>
+      <circle cx="22" cy="124" r="1.8"/><circle cx="143" cy="127" r="2"/>
+      <use xlink:href="#spark" x="135" y="79"/><use xlink:href="#spark" transform="translate(65 98) scale(.54)"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="white">
+    <ellipse cx="788" cy="521" rx="858" ry="422" transform="rotate(-12 788 521)" stroke-width="1.5" opacity=".74"/>
+    <ellipse cx="788" cy="521" rx="876" ry="438" transform="rotate(-12 788 521)" stroke-dasharray="2 8" stroke-width="2" opacity=".76"/>
+    <ellipse cx="685" cy="430" rx="906" ry="334" transform="rotate(19 685 430)" opacity=".6"/>
+    <path d="M-60 568 Q482 742 1510 239" stroke-width="1.2" opacity=".63"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="1.8">
+    <path d="M-7 354 L113 307 171 217 270 191 317 257 238 325 113 307"/>
+    <path d="M1055 86 L1117 159 1202 180 1238 259 1348 291 1399 211 1308 169 1202 180"/>
+  </g>
+  <use xlink:href="#star" x="171" y="217"/><use xlink:href="#point" x="270" y="191"/>
+  <use xlink:href="#point" x="238" y="325"/><use xlink:href="#point" x="317" y="257"/>
+  <use xlink:href="#point" x="113" y="307"/><use xlink:href="#point" x="1055" y="86"/>
+  <use xlink:href="#point" x="1117" y="159"/><use xlink:href="#star" x="1202" y="180"/>
+  <use xlink:href="#point" x="1238" y="259"/><use xlink:href="#point" x="1348" y="291"/>
+  <use xlink:href="#point" x="1399" y="211"/><use xlink:href="#point" x="1308" y="169"/>
+  <use xlink:href="#cluster" x="356" y="44"/><use xlink:href="#cluster" x="16" y="444"/>
+  <use xlink:href="#cluster" x="1280" y="338"/><use xlink:href="#cluster" x="834" y="110"/>
+  <use xlink:href="#cluster" x="717" y="375"/><use xlink:href="#cluster" x="1074" y="556"/>
+  <use xlink:href="#spark" x="569" y="236" fill="#fff"/><use xlink:href="#spark" x="1359" y="64" fill="#fff"/>
+</svg>

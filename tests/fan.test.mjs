@@ -1,0 +1,34 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { indexRows } from '../src/model.mjs'
+import { sectorsFor, HALF_ARC, sectorPath } from '../src/fan-model.mjs'
+const r = (id, parent = '') => ({ id, parent })
+const root = r('A')
+const index = indexRows([root, r('B', 'A'), r('C', 'A'), r('D', 'B'), r('E', 'D'), r('F', 'E'), r('G')])
+
+test('扇形谱按各支含本人总数划分，仅显示当前支系后三圈', () => {
+  const rings = sectorsFor(root, index)
+  assert.deepEqual(
+    rings.map((r) => r.map((e) => e.p.id)),
+    [['B', 'C'], ['D'], ['E']],
+  )
+  const [b, c] = rings[0]
+  assert.equal(b.start, -HALF_ARC)
+  assert.equal(b.end, c.start)
+  assert.equal(c.end, HALF_ARC)
+  assert.ok(Math.abs((b.end - b.start) / (c.end - c.start) - 4) < 1e-8)
+  assert.equal(rings[2][0].end, b.end)
+  assert.equal(rings[2][0].size, 2)
+  assert.equal(rings[2][0].color, b.color)
+  assert.notEqual(c.color, b.color)
+})
+
+test('扇区均分只改变显示角度，进入子支可继续追溯，末代为空', () => {
+  const rings = sectorsFor(root, index, true)
+  assert.equal(rings[0][0].end, 0)
+  assert.equal(rings[0][0].size, 4)
+  assert.equal(sectorsFor(index.ids.get('B'), index)[2][0].p.id, 'F')
+  assert.deepEqual(sectorsFor(index.ids.get('F'), index), [])
+  assert.match(sectorPath(-HALF_ARC, HALF_ARC, 88, 158), /A158 158 0 1 1 /)
+  assert.match(sectorPath(-23, 12, 88, 158), /A158 158 0 0 1 /)
+})

@@ -1,0 +1,653 @@
+.archiveLinks,
+.archiveSwitch,
+.archiveFilters,
+.archiveGroup,
+.archivePages,
+.archiveTitle,
+.connection {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.archiveLinks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0 var(--inset);
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  gap: 0;
+}
+.archiveLinks button {
+  text-align: left;
+  padding: 20px clamp(10px, 2.4vw, 38px);
+  justify-content: flex-start;
+  gap: 18px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+.archiveLinks button:hover {
+  background: var(--bg);
+}
+.archiveLinks button:first-child {
+  padding-left: 0;
+}
+.archiveLinks button:last-child {
+  padding-right: 0;
+}
+.archiveLinks button + button {
+  border-left: 1px solid var(--line);
+}
+.archiveLinks span {
+  display: grid;
+  gap: 4px;
+}
+.archiveLinks b {
+  font: 600 22px/1.2 var(--serif);
+  letter-spacing: 2px;
+}
+.archiveLinks small,
+.articleIndex small,
+.archiveCount,
+.archivePages small {
+  color: var(--muted);
+  font:
+    normal 13px/1.6 'Microsoft YaHei',
+    sans-serif;
+}
+.archiveLinks button > svg:first-child {
+  width: 44px;
+  height: 44px;
+  color: var(--green);
+  stroke-width: 1.25;
+}
+.archiveLinks button > svg:last-child,
+.articleIndex button > svg,
+.placeRelations button > svg {
+  margin-left: auto;
+  color: var(--gold);
+}
+.scroll:has(.archive) {
+  padding: 0;
+  background: var(--paper);
+}
+.archive {
+  --gutter: max(var(--pad), (100% - 1190px)/2);
+  background: var(--paper);
+  min-height: 100%;
+  padding: 0 var(--gutter) 64px;
+  overflow-wrap: anywhere;
+}
+.archiveSwitch {
+  border-bottom: 1px solid var(--line);
+  gap: clamp(15px, 2vw, 36px);
+}
+.archiveSwitch button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  min-height: 62px;
+  padding: 0 6px;
+  color: var(--muted);
+}
+.archiveSwitch button[aria-current],
+.archiveSwitch button:hover {
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.archiveSwitch button:first-child {
+  margin-right: auto;
+}
+.archiveTitle {
+  margin: 26px 0 20px;
+  justify-content: space-between;
+}
+.archiveTitle h1 {
+  font: normal clamp(36px, 3.6vw, 54px)/1.15 var(--title);
+  letter-spacing: 4px;
+  margin-bottom: 8px;
+}
+[data-theme='sky'] .archiveTitle h1 {
+  font-size: 36px;
+  font-weight: 600;
+}
+.archiveTitle button {
+  color: var(--green);
+}
+.archiveFilters {
+  margin: 0 0 18px;
+  flex-wrap: wrap;
+}
+.archiveFilters input {
+  flex: 1;
+  min-width: 150px;
+  max-width: 520px;
+}
+.archiveFilters input.placeQuery {
+  margin-left: auto;
+  max-width: 315px;
+  font-size: 14px;
+}
+.archiveFilters select {
+  font-size: 14px;
+}
+.archiveGroup {
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+}
+.archiveGroup button {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.archiveGroup [aria-pressed='true'] {
+  color: var(--on);
+  background: var(--green);
+}
+.archive h2 {
+  font-size: 26px;
+  letter-spacing: 1px;
+}
+.mapLayout,
+.articleLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.15fr) minmax(310px, 1fr);
+  gap: clamp(20px, 2.6vw, 46px);
+  align-items: start;
+}
+.mapLayout > *,
+.articleLayout > *,
+.chronicle section > *,
+.archiveForm .pair > * {
+  min-width: 0;
+}
+.placeList,
+.placeKin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.placeList button,
+.placeKin button {
+  padding: 6px 12px;
+  white-space: normal;
+}
+.placeList small,
+.articleIndex button small {
+  font:
+    italic 15px Georgia,
+    serif;
+  color: var(--muted);
+}
+.placeList button[aria-pressed='true'] {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--bg);
+  font-weight: bold;
+}
+.gazetteer {
+  border-top: 2px solid var(--green);
+  padding-top: 12px;
+}
+.gazetteer .row {
+  color: var(--muted);
+  font-size: 14px;
+}
+.archiveStamp {
+  color: var(--accent);
+  border: 1px solid currentColor;
+  padding: 2px 7px;
+  border-radius: 3px;
+  font-size: 13px;
+  white-space: nowrap;
+  letter-spacing: 1px;
+}
+.gazetteer h2 {
+  font-size: 36px;
+  margin: 6px 0 4px;
+}
+.gazetteer strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--green);
+  font-weight: 500;
+  margin-bottom: 7px;
+}
+.placeText,
+.articleCopy p,
+.chronicle p {
+  line-height: 2;
+  color: var(--fg);
+  margin: 12px 0;
+  font-size: 16px;
+}
+.archivePages {
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.archivePages button,
+.gazetteer .push,
+.articleCopy .row:first-child .push,
+.chronicle button,
+.placeRelations button {
+  padding: 4px 0;
+  color: var(--green);
+  background: transparent;
+  border: 0;
+  gap: 4px;
+  font-size: 14px;
+}
+.archivePages button {
+  color: var(--accent);
+}
+.archivePages button:hover,
+.chronicle button:hover,
+.placeRelations button:hover,
+.gazetteer .push:hover,
+.articleCopy .row:first-child .push:hover {
+  text-decoration: underline;
+}
+.archivePages button svg {
+  width: 16px;
+}
+.placeKin h3 {
+  width: 100%;
+  margin: 0;
+}
+.placeRelations h3 {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-bottom: 4px;
+}
+.placeRelations button {
+  display: flex;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 15px;
+  white-space: normal;
+  font-size: 16px;
+}
+.placeRelations button span {
+  min-width: 44px;
+  color: var(--muted);
+  text-align: left;
+  font-size: 14px;
+}
+.articleLayout {
+  grid-template-columns: minmax(240px, 1fr) minmax(0, 2.8fr);
+  background: var(--bg);
+  border-block: 1px solid var(--line);
+  gap: 0;
+}
+.articleIndex {
+  padding: 26px 0 25px 24px;
+}
+.articleIndex h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 22px;
+  padding-right: 20px;
+}
+.articleIndex h2 small {
+  margin-left: auto;
+}
+.articleIndex > div {
+  max-height: 320px;
+  overflow: auto;
+  margin-top: 13px;
+}
+.articleIndex button {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  border: 0;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+  background: none;
+  border-radius: 0;
+  padding: 14px 18px;
+  font: 600 19px/1.3 var(--serif);
+}
+.articleIndex button[aria-pressed='true'] {
+  color: var(--accent);
+  box-shadow: inset 3px 0 var(--accent);
+  background: var(--paper);
+}
+.articleCopy {
+  padding: 22px clamp(22px, 3vw, 48px);
+  align-self: stretch;
+  background:
+    linear-gradient(110deg, var(--paper) 20%, color-mix(in srgb, var(--paper) 84%, transparent)),
+    var(--wash) center bottom/cover;
+  border-right: 1px solid var(--line);
+}
+.articleCopy h2 {
+  font-size: 30px;
+}
+.articleCopy > b {
+  font-size: 14px;
+  color: var(--green);
+  letter-spacing: 2px;
+}
+.articleCopy p {
+  max-width: 48em;
+  line-height: 2.1;
+}
+.storyHeading {
+  margin: 30px 0 8px;
+}
+.archiveCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 28px;
+}
+.archiveCards button {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  border-radius: 0;
+  padding: 18px 6px;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 14px;
+}
+.archiveCards button:hover,
+.articleIndex button:hover {
+  background: var(--bg);
+}
+.archiveCards .portrait {
+  width: 53px;
+  height: 53px;
+}
+.archiveCards button > span {
+  min-width: 0;
+  flex: 1;
+}
+.archiveCards b {
+  font: 600 20px/1.5 var(--serif);
+  white-space: normal;
+}
+.archiveCards small,
+.archiveCards button span span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.archiveCards small {
+  margin-left: 10px;
+  white-space: normal;
+}
+.archiveCards button span span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.archiveCards button svg:last-child {
+  color: var(--gold);
+}
+.archiveMore {
+  display: flex;
+  margin: 28px auto;
+}
+.archiveCount {
+  border-bottom: 1px solid var(--line);
+  padding: 0 0 16px;
+}
+.chronicle {
+  max-width: 990px;
+  padding: 30px 0 0;
+}
+.chronicle section {
+  display: grid;
+  grid-template-columns: clamp(165px, 17vw, 225px) minmax(0, 1fr);
+}
+.chronicle time {
+  text-align: right;
+  color: var(--green);
+  font:
+    600 21px/1.5 Georgia,
+    var(--serif);
+  padding-right: 30px;
+}
+.chronicle section > div {
+  border-left: 1px solid var(--line);
+  padding: 0 0 28px 36px;
+  position: relative;
+}
+.chronicle section > div:before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: -6px;
+  width: 11px;
+  height: 11px;
+  transform: rotate(45deg);
+  background: var(--gold);
+  box-shadow: 0 0 0 4px var(--paper);
+}
+.chronicle h2 {
+  margin: 24px 0 26px;
+  font-size: 23px;
+}
+.chronicle h3 {
+  margin: 0;
+  font-size: 22px;
+}
+.chronicle p {
+  margin: 8px 0 2px;
+}
+.chronicle .isNew h3 {
+  color: var(--accent);
+}
+.archivePeople button.source {
+  margin: 6px 0;
+  padding-block: 6px;
+}
+.connection {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) 44px;
+}
+.connection button {
+  padding: 0;
+}
+.archiveForm .formEnd p {
+  width: 100%;
+  margin: 0;
+}
+@media (max-width: 990px) {
+  .archiveLinks button {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .archiveLinks button > svg:first-child {
+    width: 34px;
+  }
+  .archiveLinks b {
+    font-size: 20px;
+  }
+  .archiveCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mapLayout {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 0.65fr);
+  }
+}
+@media (max-width: 760px) {
+  .archiveFilters input.placeQuery {
+    min-width: 100%;
+  }
+  .archiveLinks button {
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 0;
+  }
+  .archiveLinks small,
+  .archiveLinks button > svg:last-child,
+  .archiveSwitch button:not(:first-child) svg {
+    display: none;
+  }
+  .archiveLinks button > svg:first-child {
+    height: 30px;
+  }
+  .archiveLinks b {
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+  .archiveSwitch {
+    gap: 5px;
+    justify-content: space-between;
+  }
+  .archiveSwitch button {
+    font-size: 14px;
+    min-height: 52px;
+    padding: 0 1px;
+    gap: 2px;
+  }
+  .archiveSwitch button:first-child {
+    margin-right: 0;
+  }
+  .archive {
+    --gutter: 16px;
+  }
+  .archiveTitle {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 7px;
+    margin: 20px 0 14px;
+  }
+  .archiveTitle > div {
+    display: contents;
+  }
+  .archiveTitle h1 {
+    margin: 0;
+  }
+  .archiveTitle p {
+    grid-area: 2/1/3/-1;
+  }
+  .archiveTitle button {
+    padding-inline: 8px;
+    gap: 4px;
+    font-size: 14px;
+  }
+  .archiveTitle p {
+    font-size: 13px;
+  }
+  .archiveFilters {
+    gap: 7px;
+    margin-bottom: 12px;
+  }
+  .archiveFilters select,
+  .archiveGroup button,
+  .storyHeading select {
+    font-size: 14px;
+    padding-inline: 8px;
+  }
+  .articleLayout,
+  .mapLayout {
+    grid-template-columns: 100%;
+    gap: 0;
+  }
+  .gazetteer {
+    margin-top: 20px;
+  }
+  .placeList {
+    margin-top: 8px;
+    gap: 6px;
+    max-height: 100px;
+    overflow: auto;
+  }
+  .placeList button {
+    font-size: 14px;
+    padding: 5px 8px;
+    gap: 3px;
+  }
+  .placeList small {
+    font-size: 12px;
+  }
+  .articleIndex {
+    padding: 16px 12px 9px;
+  }
+  .articleIndex > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 10px;
+    max-height: 150px;
+  }
+  .articleIndex button {
+    padding: 8px;
+    gap: 7px;
+    font-size: 16px;
+  }
+  .articleIndex button svg {
+    display: none;
+  }
+  .articleCopy {
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-bottom: none;
+  }
+  .articleCopy h2 {
+    font-size: 23px;
+  }
+  .storyHeading h2 {
+    font-size: 21px;
+  }
+  .storyHeading .muted {
+    font-size: 12px;
+  }
+  .chronicle section {
+    grid-template-columns: 100%;
+  }
+  .chronicle time {
+    text-align: left;
+    padding: 0 0 8px 20px;
+    font-size: 19px;
+  }
+  .chronicle section > div {
+    padding-left: 19px;
+  }
+  .chronicle h3 {
+    font-size: 20px;
+  }
+  .archive .archiveCards {
+    grid-template-columns: 100%;
+  }
+  .archiveCards button {
+    padding-block: 12px;
+  }
+}
+@media (max-width: 385px) {
+  .archive {
+    --gutter: 12px;
+  }
+  .archiveSwitch button:first-child span,
+  .placeList small {
+    display: none;
+  }
+  .archiveSwitch button:first-child {
+    min-width: 32px;
+  }
+  .archiveLinks b {
+    font-size: 16px;
+  }
+  .archiveGroup button,
+  .archiveFilters select {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .archiveTitle h1,
+  [data-theme='sky'] .archiveTitle h1 {
+    font-size: 30px;
+    letter-spacing: 2px;
+  }
+  .storyHeading select {
+    max-width: 117px;
+  }
+}
