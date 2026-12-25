@@ -1,7 +1,7 @@
 {
   "name": "jiapu",
   "version": "1.0.0",
-  "description": "",
+  "description": "本地优先的在线族谱平台：竖排原谱智能提取、双页翻书与同屏校对、世系图谱、离线迁徙地志、隐私脱敏、纠错审核与 A4 分卷打印",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "start": "node server.mjs",
