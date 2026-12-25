@@ -48,7 +48,13 @@ export function Manage({ book, state, save, request, busy, review }) {
   }
   async function commit(append) {
     try {
-      const next = append ? { ...book, rows: [...book.rows, ...temp.rows] } : temp
+      const next = append
+        ? {
+            ...book,
+            rows: [...book.rows, ...temp.rows],
+            ...(temp.relations?.length ? { relations: [...(book.relations || []), ...temp.relations] } : {}),
+          }
+        : temp
       validate(next)
       if (
         !confirm(
@@ -125,7 +131,8 @@ export function Manage({ book, state, save, request, busy, review }) {
               <h3>导入预览 · {temp.title}</h3>
               <p>
                 共 {temp.rows.length} 条，关联上代 {temp.rows.filter((p) => p.parent).length} 条，待核对{' '}
-                {temp.rows.filter((p) => p.review).length} 条。替换会同时切换原谱来源、简介、地志与纪传。
+                {temp.rows.filter((p) => p.review).length} 条，亲属关系 {temp.relations?.length || 0}{' '}
+                条。替换会同时切换原谱来源、亲属关系、简介、地志与纪传。
               </p>
               {temp.atlas && (
                 <p>

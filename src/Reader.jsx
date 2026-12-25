@@ -97,6 +97,7 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
   const [num, input] = useState(page)
   const [error, fail] = useState('')
   const [retry, refresh] = useState(0)
+  const [pending, setPending] = useState(null)
   const canvas = useRef(),
     view = useRef(),
     cache = useRef(new Map()),
@@ -126,7 +127,9 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
     .filter((c) => c.page >= 1 && c.page <= total)
     .sort((a, b) => a.page - b.page)
   const chapter = chapters.findLast((c) => c.page <= current)
-  const members = book.rows.filter((p) => [p, ...p.partners].some((a) => a.page >= start && a.page <= end))
+  const onSpread = (a) => a.page >= start && a.page <= end
+  const cited = new Set((book.relations || []).filter(onSpread).flatMap((r) => [r.from, r.to]))
+  const members = book.rows.filter((p) => cited.has(p.id) || onSpread(p) || p.partners.some(onSpread))
   useLayoutEffect(() => {
     const el = view.current
     const observer = new ResizeObserver(() => size({ w: el.clientWidth, h: el.clientHeight }))
@@ -138,8 +141,36 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
     input(current)
   }, [page, current])
   function draw(direction, progress, top) {
-    if (canvas.current) paint(canvas.current, cache.current, start, double, rtl, direction, progress, top)
+    if (!canvas.current) return false
+    try {
+      return paint(canvas.current, cache.current, start, double, rtl, direction, progress, top)
+    } catch {
+      fail('页面绘制失败，请重试。')
+      return false
+    }
   }
+  function cancelTurn(repaint = true) {
+    const turn = frame.current
+    const pointer = drag.current
+    if (!turn && !pointer) return
+    frame.current = null
+    drag.current = null
+    if (turn) cancelAnimationFrame(turn.id)
+    setPending(null)
+    const el = canvas.current
+    if (pointer && el?.hasPointerCapture(pointer.id)) el.releasePointerCapture(pointer.id)
+    if (repaint) draw()
+  }
+  useLayoutEffect(() => {
+    const reset = () => cancelTurn()
+    window.addEventListener('blur', reset)
+    document.addEventListener('visibilitychange', reset)
+    return () => {
+      window.removeEventListener('blur', reset)
+      document.removeEventListener('visibilitychange', reset)
+      cancelTurn(false)
+    }
+  }, [current, double, rtl, key, box.w, box.h, scale, full])
   useLayoutEffect(() => {
     if (!box.w) return
     let disposed = false
@@ -154,8 +185,7 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
       }
     function redraw() {
       if (disposed || frame.current || drag.current) return
-      draw()
-      fail([start, end].find((n) => here.get(n)?.error) ? '页面读取失败，请重试。' : '')
+      if (draw()) fail([start, end].some((n) => here.get(n)?.error) ? '页面读取失败，请重试。' : '')
     }
     for (const [n, job] of here) {
       if (!requested.includes(n) || job.key !== key) {
@@ -170,10 +200,10 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
         here.set(n, job)
         job.ready = renderSheet(doc, n, pixels, height, job)
           .then((c) => {
-            job.canvas = c
+            if (!job.stopped) job.canvas = c
           })
           .catch((e) => {
-            job.error = e
+            if (!job.stopped) job.error = e
           })
       }
       if (n >= start && n < start + count) here.get(n).ready.then(redraw)
@@ -181,11 +211,8 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
     redraw()
     return () => {
       disposed = true
-      cancelAnimationFrame(frame.current)
-      frame.current = null
-      drag.current = null
     }
-  }, [start, double, rtl, key, box.w, scale])
+  }, [current, double, rtl, key, box.w, box.h, scale, full])
   useEffect(() => {
     const here = cache.current
     return () => {
@@ -202,44 +229,62 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
   }, [start, scale, rtl, double])
   function jump(n) {
     const target = Math.min(total, Math.max(1, Math.floor(Number(n) || 1)))
+    cancelTurn(target === current)
     input(target)
     go(target)
     open('')
   }
-  function canFlip(dir) {
-    return dir === 1 ? end < total : start > 1
+  function canFlip(dir, from = start) {
+    return from + dir * count >= 1 && from + dir * count <= total
   }
   function flip(dir, progress = 0, top = false, commit = true) {
-    if (frame.current) return
+    // Keep one animation for a burst of clicks. Each input changes its final
+    // destination, and an explicit jump always takes precedence.
+    const active = frame.current
+    if (active) {
+      if (commit && canFlip(dir, active.target)) {
+        active.target += dir * count
+        setPending(active.target)
+        if (active.target === start) cancelTurn()
+      }
+      return
+    }
+    if (drag.current) cancelTurn()
     if (!canFlip(dir)) {
       draw()
       return
     }
     open('')
-    const target = start + count * dir
+    const target = commit ? start + count * dir : start
     if (scale > 1.5 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       if (commit) jump(target)
       else draw()
       return
     }
+    const turn = { target }
+    frame.current = turn
+    setPending(target)
     const t0 = performance.now()
     const run = (t) => {
+      if (frame.current !== turn) return
       const f = Math.min(1, Math.max(0, (t - t0) / (commit ? 590 * (1 - progress * 0.65) : 250)))
-      if (f >= 1) {
-        frame.current = null
-        if (commit) jump(target)
-        else draw()
+      if (
+        f >= 1 ||
+        !draw(dir, progress + ((commit ? 1 : 0) - progress) * (0.5 - Math.cos(Math.PI * f) / 2), top)
+      ) {
+        if (turn.target !== start) jump(turn.target)
+        else cancelTurn()
         return
       }
-      draw(dir, progress + ((commit ? 1 : 0) - progress) * (0.5 - Math.cos(Math.PI * f) / 2), top)
-      frame.current = requestAnimationFrame(run)
+      turn.id = requestAnimationFrame(run)
     }
-    frame.current = requestAnimationFrame(run)
+    turn.id = requestAnimationFrame(run)
   }
   useEffect(() => {
     function keyDown(e) {
       if (document.querySelector('dialog[open]') || e.target.matches('input,textarea,select')) return
       if (e.key === 'Escape') {
+        cancelTurn()
         if (menu) open('')
         else expand(false)
         return
@@ -254,10 +299,14 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
     return () => window.removeEventListener('keydown', keyDown)
   })
   function down(e) {
-    if (menu || scale !== 1 || frame.current || e.button || !e.isPrimary) return
+    if (menu || scale !== 1 || drag.current || e.button || !e.isPrimary) return
     const rect = e.currentTarget.getBoundingClientRect()
+    const from = frame.current?.target
+    if (frame.current) cancelTurn()
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = {
+      id: e.pointerId,
+      from,
       x: e.clientX,
       top: e.clientY < rect.top + rect.height / 2,
       dir: e.clientX < rect.left + rect.width / 2 === rtl ? 1 : -1,
@@ -266,26 +315,39 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
   }
   function move(e) {
     const d = drag.current
-    if (!d || !e.isPrimary) return
+    if (!d || e.pointerId !== d.id) return
     const dx = (e.clientX - d.x) * (rtl ? 1 : -1)
     if (!d.moved && Math.abs(dx) > 5) {
       d.moved = true
       d.dir = Math.sign(dx)
     }
-    if (!d.moved || !canFlip(d.dir)) return
+    if (!d.moved || !canFlip(d.dir, d.from)) return
     d.progress = Math.max(0, Math.min(0.96, (dx * d.dir) / (pageWidth * 1.55)))
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) draw(d.dir, d.progress, d.top)
+    if (
+      d.from == null &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+      !draw(d.dir, d.progress, d.top)
+    )
+      cancelTurn()
   }
   function up(e) {
     const d = drag.current
-    if (!d || !e.isPrimary) return
+    if (!d || e.pointerId !== d.id) return
     drag.current = null
-    flip(d.dir, d.progress, d.top, !d.moved || d.progress > 0.12)
+    const commit = !d.moved || d.progress > 0.12
+    if (d.from != null) {
+      jump(commit && canFlip(d.dir, d.from) ? d.from + count * d.dir : d.from)
+    } else flip(d.dir, d.progress, d.top, commit)
+  }
+  function lost(e) {
+    if (drag.current?.id === e.pointerId) cancelTurn()
   }
   function toggle(name) {
+    cancelTurn()
     open(name === menu ? '' : name)
   }
   function mark() {
+    cancelTurn()
     const next = marks.includes(current)
       ? marks.filter((n) => n !== current)
       : [...marks, current].sort((a, b) => a - b)
@@ -302,7 +364,7 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
         title={dir === 1 ? '下一页' : '上一页'}
         aria-label={dir === 1 ? '下一页' : '上一页'}
         onClick={() => flip(dir)}
-        disabled={!canFlip(dir)}
+        disabled={!canFlip(dir, pending ?? start)}
       >
         {left && <ChevronLeft />}
         <span>{dir === 1 ? '下一页' : '上一页'}</span>
@@ -375,10 +437,8 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
               onPointerDown={down}
               onPointerMove={move}
               onPointerUp={up}
-              onPointerCancel={() => {
-                drag.current = null
-                draw()
-              }}
+              onPointerCancel={lost}
+              onLostPointerCapture={lost}
             />
           </div>
         </div>
@@ -403,7 +463,11 @@ function Volume({ book, page, go, show, doc, ratio, back }) {
             max={total}
             value={num}
             onChange={(e) => input(e.target.value)}
-            onBlur={() => jump(num)}
+            onFocus={() => cancelTurn()}
+            onBlur={() => {
+              if (!num) input(current)
+              else if (Number(num) !== current) jump(num)
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') e.currentTarget.blur()
             }}

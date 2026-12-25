@@ -10,6 +10,7 @@
     "lan": "node scripts/lan.mjs",
     "test:browser": "node scripts/browser-check.mjs",
     "test:reader": "node scripts/reader-check.mjs",
+    "test:relations": "node scripts/relations-check.mjs",
     "test:archive": "node scripts/archive-check.mjs"
   },
   "keywords": [],

@@ -10,6 +10,16 @@ export default function Portrait({ p, large = false }) {
         alt=""
       />
     )
+  if (p.sex !== '男' && p.sex !== '女')
+    return (
+      <svg className={'portrait ' + (large ? 'large' : '')} viewBox="0 0 100 100" aria-hidden="true">
+        <rect width="100" height="100" fill="#ebe1cc" />
+        <circle cx="50" cy="50" r="42" fill="none" stroke="#bca678" strokeWidth="2" />
+        <text x="50" y="67" textAnchor="middle" fontFamily="var(--serif)" fontSize="50" fill="#704838">
+          {Array.from(p.name)[0]}
+        </text>
+      </svg>
+    )
   const n = [...p.id].reduce((a, c) => a + c.charCodeAt(0), 0)
   const f = p.sex === '女',
     old = p.gen <= 9,

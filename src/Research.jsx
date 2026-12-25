@@ -14,6 +14,7 @@ import {
 import { cn } from './book.mjs'
 import { chronicle } from './archive.mjs'
 import { relationship, isAdopted } from './research.mjs'
+import { familyPath } from './relations.mjs'
 import Portrait from './Portrait.jsx'
 
 export function Overview({ book, index, stats, directory, focus, nav }) {
@@ -55,6 +56,17 @@ export function Overview({ book, index, stats, directory, focus, nav }) {
           <button key={label} onClick={() => nav(tab, params)}>
             {label}
             <b className="push">{count}</b>
+            <ChevronRight />
+          </button>
+        ))}
+      </div>
+      <h3>亲属关系</h3>
+      <p>按登记的关系计数，待核对项单列。点击查看涉及的族人。配偶附记可在族人详情中关联独立档案。</p>
+      <div className="checks">
+        {stats.groups.map(({ id, label, total }) => (
+          <button key={id} disabled={!total} onClick={() => directory({ check: id })}>
+            {label}
+            <b className="push">{total}</b>
             <ChevronRight />
           </button>
         ))}
@@ -107,8 +119,8 @@ export function Overview({ book, index, stats, directory, focus, nav }) {
   )
 }
 
-function Picker({ index, selected, set, label, exclude }) {
-  const [q, search] = useState('')
+export function Picker({ index, selected, set, label, exclude, query = '' }) {
+  const [q, search] = useState(query)
   const [open, toggle] = useState(!selected)
   const value = q.trim()
   const options = open
@@ -120,8 +132,8 @@ function Picker({ index, selected, set, label, exclude }) {
   if (open && exact && exact.id !== exclude) options.unshift(...options.splice(options.indexOf(exact), 1))
   return (
     <div className="picker">
-      <button className="source" aria-expanded={open} onClick={() => toggle(!open)}>
-        {label}
+      <button type="button" className="source" aria-expanded={open} onClick={() => toggle(!open)}>
+        <span className="pickerLabel">{label}</span>
         {selected ? (
           <>
             <Portrait p={selected} />
@@ -141,6 +153,9 @@ function Picker({ index, selected, set, label, exclude }) {
         <>
           <input
             aria-label={'查找' + label}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault()
+            }}
             type="search"
             placeholder="输入族人姓名或编号"
             value={q}
@@ -150,6 +165,7 @@ function Picker({ index, selected, set, label, exclude }) {
             {options.slice(0, 25).map((p) => (
               <button
                 key={p.id}
+                type="button"
                 onClick={() => {
                   set(p.id)
                   toggle(false)
@@ -176,11 +192,30 @@ function Picker({ index, selected, set, label, exclude }) {
 
 export function Kinship({ index, initial, show }) {
   const [[a, b], pick] = useState(initial)
-  const result = b && relationship(index, a, b)
-  const inspect = (p) => show(p, [a, b])
+  const [mode, select] = useState(initial[2] || 'lineage')
+  const lineage = mode === 'lineage'
+  const result = b && (lineage ? relationship(index, a, b) : familyPath(index, a, b, mode))
+  const inspect = (p) => show(p, [a, b, mode])
   return (
     <div className="kin">
-      <p>按谱中已关联的上代追溯。配偶附记暂不参与计算。</p>
+      <div className="relationModes" role="group" aria-label="亲缘查询范围">
+        {[
+          ['lineage', '谱系'],
+          ['birth', '生亲'],
+          ['all', '全部亲属'],
+        ].map(([key, title]) => (
+          <button key={key} aria-pressed={mode === key} onClick={() => select(key)}>
+            {title}
+          </button>
+        ))}
+      </div>
+      <p>
+        {lineage
+          ? '沿谱中上代追溯，保留嗣承记载。'
+          : mode === 'birth'
+            ? '只沿已核对的生父、生母上溯，查找共同先祖。'
+            : '显示一条最短路径，包括谱系上代和已核对的亲属关系。婚配、嗣承不代表血缘。'}
+      </p>
       <Picker index={index} label="起点" selected={index.ids.get(a)} set={(v) => pick([v, b])} exclude={b} />
       {b && (
         <button className="text swap" onClick={() => pick([b, a])}>
@@ -189,7 +224,13 @@ export function Kinship({ index, initial, show }) {
         </button>
       )}
       <Picker index={index} label="终点" selected={index.ids.get(b)} set={(v) => pick([a, v])} exclude={a} />
-      {b && !result && (
+      {b && !lineage && !result && (
+        <section className="review" role="status">
+          {mode === 'birth' ? '现有生父、生母记录未能连通两人。' : '暂未找到连接两人的亲属路径。'}
+          配偶附记和待核对关系不参与计算。
+        </section>
+      )}
+      {b && lineage && !result && (
         <section className="review" role="status">
           两人所在支系暂未连通，无法从现有记录确定亲缘。可回查两支起点的原谱记载。
           {[a, b].map((id) => {
@@ -202,7 +243,42 @@ export function Kinship({ index, initial, show }) {
           })}
         </section>
       )}
-      {result && (
+      {result && !lineage && (
+        <section aria-live="polite">
+          <h3>
+            {mode === 'birth' ? '生亲路径' : '亲属路径'} · {result.labels.length} 步
+          </h3>
+          {result.common && ![a, b].includes(result.common.id) && (
+            <p>
+              经共同先祖 {result.common.name} · {result.common.id}
+            </p>
+          )}
+          {result.review && <p className="review">路径中有待核对的人物，请对照原谱。</p>}
+          <div className="kinPath">
+            {result.path.map((p, i) => (
+              <React.Fragment key={p.id}>
+                {i > 0 && (
+                  <small>
+                    <ArrowDown />
+                    {result.labels[i - 1]}
+                  </small>
+                )}
+                <button className={p === result.common ? 'common' : ''} onClick={() => inspect(p)}>
+                  <Portrait p={p} />
+                  <span>
+                    <b>{p.name}</b>
+                    <small>
+                      第{cn(p.gen)}世 · {p.id}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
+        </section>
+      )}
+      {result && lineage && (
         <section aria-live="polite">
           <h3>
             {result.kind} ·{' '}

@@ -53,16 +53,36 @@ function clip(ctx, points, cast = 0) {
 // Normalized coordinates: spine at x=0, leaf turns from right to left.
 // Reflect the entire fold for right binding, and reflect the glyphs back.
 export function paint(canvas, cache, start, double, rtl, direction = 1, progress = 0, top = false) {
+  // Near a flat leaf the fold can lose both shadow intersections. Snap the
+  // last fraction of a pixel to a normal spread before asking for geometry.
+  if (progress >= 0.9999) {
+    start += direction * (double ? 2 : 1)
+    progress = 0
+  }
+  try {
+    paintSpread(canvas, cache, start, double, rtl, direction, progress, top)
+    return true
+  } catch (error) {
+    // Reset the whole stack, including any nested clips and reflections.
+    canvas.width = canvas.width
+    if (!progress) throw error
+    console.warn('翻页绘制中断，已恢复静态页', error)
+    paintSpread(canvas, cache, start, double, rtl, 1, 0, false)
+    return false
+  }
+}
+
+function paintSpread(canvas, cache, start, double, rtl, direction, progress, top) {
   const ctx = canvas.getContext('2d', { alpha: false })
   const w = canvas.width / (double ? 2 : 1),
     h = canvas.height
   const reverse = direction === 1 ? rtl : !rtl
   const source = start + (double && direction === 1 ? 1 : 0)
   const dest = source + direction * (double ? 2 : 1)
-  function image(num, mirror = reverse) {
+  function image(num) {
     const page = cache.get(num)?.canvas
     ctx.save()
-    if (mirror) {
+    if (reverse) {
       ctx.translate(w, 0)
       ctx.scale(-1, 1)
     }
@@ -105,7 +125,7 @@ export function paint(canvas, cache, start, double, rtl, direction = 1, progress
     ctx.fillStyle = shade
     ctx.fillRect(-w * 0.22, 0, w * 0.44, h)
   }
-  if (progress > 0 && progress < 1) {
+  if (progress > 0.0001) {
     const calc = new FlipCalculation(0, top ? 'top' : 'bottom', String(w), String(h))
     const lift = Math.sin(progress * Math.PI)
     const arc = Math.min(h * 0.19, w * 0.26) * lift
@@ -143,8 +163,6 @@ export function paint(canvas, cache, start, double, rtl, direction = 1, progress
       else {
         ctx.fillStyle = '#f5ecd6'
         ctx.fillRect(0, 0, w, h)
-        ctx.globalAlpha = 0.18
-        image(source, !reverse)
       }
       ctx.restore()
       shadow(-w * 0.4 * lift, [

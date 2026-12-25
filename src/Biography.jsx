@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { ArrowLeft, BookOpen, ChevronRight, Network, PenLine, UserRound, X, ZoomIn } from 'lucide-react'
 import { cn } from './book.mjs'
 import Portrait from './Portrait.jsx'
+import { Relations } from './Relations.jsx'
 import './biography.css'
 
 function Picture({ p, readOnly }) {
@@ -44,7 +45,7 @@ function Picture({ p, readOnly }) {
   )
 }
 
-function Relatives({ p, index, visit, cite }) {
+function Relatives({ p, index, visit, cite, read }) {
   const parents = []
   for (let a = index.ids.get(p.parent); a; a = index.ids.get(a.parent)) parents.push(a)
   const children = index.children.get(p.id) || []
@@ -62,6 +63,7 @@ function Relatives({ p, index, visit, cite }) {
   return (
     <aside className="bioFamily">
       <h2>家属与世系</h2>
+      <Relations p={p} index={index} show={visit} read={read} />
       <h3>上代</h3>
       {parents.length ? link(parents[0]) : <p>未关联上代</p>}
       {parents.length > 1 && (
@@ -239,7 +241,7 @@ export default function Biography({
             </section>
           )}
         </div>
-        <Relatives key={p.id} {...{ p, index, visit, cite }} />
+        <Relatives key={p.id} {...{ p, index, visit, cite }} read={book.source ? read : null} />
       </div>
     </article>
   )

@@ -1,0 +1,118 @@
+.relationModes {
+  display: flex;
+  padding: 4px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+.relationModes button {
+  flex: 1;
+  padding: 6px 4px;
+  background: transparent;
+  border-color: transparent;
+  min-height: 40px;
+}
+.relationModes [aria-pressed='true'] {
+  color: var(--green);
+  background: var(--paper);
+  border-color: var(--line);
+  font-weight: bold;
+  box-shadow: var(--shadow);
+}
+.familyLinks article,
+.familyHeading,
+.familyPreview {
+  background: var(--bg);
+  padding: 10px 14px;
+  border-radius: 10px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.familyLinks .relative {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  white-space: normal;
+  padding: 0;
+  justify-content: flex-start;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.relative span:first-child {
+  color: var(--accent);
+  font-weight: bold;
+  font-size: 14px;
+  max-width: 6em;
+}
+.relative svg {
+  margin-left: auto;
+}
+.relative small {
+  display: block;
+  color: var(--muted);
+}
+.relative b,
+.familyHeading b {
+  font: bold 20px var(--serif);
+}
+.familyLinks p {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.familyLinks mark {
+  margin-right: 8px;
+}
+.familyLinks .text {
+  font-size: 14px;
+  min-height: 34px;
+}
+.familyPreview {
+  color: var(--green);
+  border-left: 3px solid var(--gold);
+  font: bold 19px/1.6 var(--serif);
+}
+.familyForm {
+  overflow-wrap: anywhere;
+}
+.familyForm select {
+  width: 100%;
+}
+.familyForm label.familyCheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+}
+.familyCheck input {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  accent-color: var(--green);
+}
+.familyForm .danger {
+  margin-top: 16px;
+}
+.familyForm .choices span,
+.familyForm .source span {
+  min-width: 0;
+}
+.familyForm .formEnd {
+  margin-top: 12px;
+}
+.pickerLabel {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.kin .picker .source {
+  gap: 8px;
+  padding: 10px;
+}
+.kin .picker .source span:not(.pickerLabel) {
+  min-width: 0;
+}
+@media (max-width: 370px) {
+  .kin .picker .source .portrait {
+    display: none;
+  }
+}

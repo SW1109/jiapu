@@ -1,5 +1,6 @@
 import { validateIntro } from './heritage.mjs'
 import { validateHistory } from './archive.mjs'
+import { relationIndex, validateRelations } from './relations.mjs'
 export function validate(book) {
   if (
     !book ||
@@ -52,9 +53,10 @@ export function validate(book) {
       if (!p || p.gen !== r.gen - 1) throw Error(r.name + ' 的上代不存在或世代不相邻，请检查上代编号')
     }
   validateHistory(book, ids)
+  validateRelations(book, ids)
   return book
 }
-export function indexRows(rows) {
+export function indexRows(rows, relations) {
   const ids = new Map(),
     children = new Map(),
     roots = []
@@ -76,5 +78,5 @@ export function indexRows(rows) {
   }
   roots.forEach((root) => count(root, root))
   roots.sort((a, b) => size.get(b.id) - size.get(a.id))
-  return { ids, roots, children, size, branch }
+  return { ids, roots, children, size, branch, links: relationIndex(rows, relations) }
 }

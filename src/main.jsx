@@ -38,6 +38,8 @@ import StoryEditor from './StoryEditor.jsx'
 import { summarize } from './heritage.mjs'
 import Portrait from './Portrait.jsx'
 import { Overview, Kinship } from './Research.jsx'
+import { Relations, RelationEditor, PartnerLink } from './Relations.jsx'
+import { partnerEntry, reindexEntries } from './relations.mjs'
 import { analyze, match, filterRows } from './research.mjs'
 import { exportList } from './imports.mjs'
 import { Manage, Reader, download } from './library.jsx'
@@ -202,7 +204,7 @@ function Directory({ book, index, stats, show, initial, add, readOnly }) {
         )}
         <select aria-label="核查分类" {...field('check')}>
           <option value="">全部记录</option>
-          {stats.checks.map((c) => (
+          {[...stats.checks, ...stats.groups].map((c) => (
             <option value={c.id} key={c.id}>
               {c.label}
             </option>
@@ -232,7 +234,7 @@ function Directory({ book, index, stats, show, initial, add, readOnly }) {
     </div>
   )
 }
-function Detail({ p, index, edit, show, focus, read, source, remove, verify, readOnly, kin, visit }) {
+function Detail({ p, index, edit, show, focus, read, source, remove, verify, readOnly, kin, visit, change }) {
   const parent = index.ids.get(p.parent),
     kids = index.children.get(p.id) || []
   const siblings = (index.children.get(p.parent) || []).filter((a) => a.id !== p.id)
@@ -311,7 +313,8 @@ function Detail({ p, index, edit, show, focus, read, source, remove, verify, rea
         </p>
       )}
       <p>{p.bio || '暂无记载'}</p>
-      <h3>上代</h3>
+      <Relations {...{ p, index, show }} change={readOnly ? null : change} read={source ? read : null} />
+      <h3>谱系上代</h3>
       {parent ? <PersonList rows={[parent]} index={index} choose={show} /> : <p>未关联上代</p>}
       {ancestors.length > 1 && (
         <details>
@@ -325,7 +328,7 @@ function Detail({ p, index, edit, show, focus, read, source, remove, verify, rea
           <PersonList rows={siblings} index={index} choose={show} />
         </details>
       )}
-      <h3>配偶</h3>
+      <h3>配偶记载</h3>
       {!p.partners.length && <p>暂无记载</p>}
       {p.partners.map((a, i) => (
         <div key={i}>
@@ -338,6 +341,7 @@ function Detail({ p, index, edit, show, focus, read, source, remove, verify, rea
             </button>
           )}
           <p>{a.bio}</p>
+          <PartnerLink {...{ p, index, show }} partner={a} change={readOnly ? null : change} />
         </div>
       ))}
       <div className="row">
@@ -350,16 +354,21 @@ function Detail({ p, index, edit, show, focus, read, source, remove, verify, rea
         )}
       </div>
       {!!kids.length && <PersonList rows={kids} index={index} choose={show} />}
-      {!readOnly && !kids.length && (
-        <button className="danger" onClick={() => remove(p)}>
-          <Trash2 />
-          删除此条目
-        </button>
-      )}
+      {!readOnly &&
+        !kids.length &&
+        (index.links.get(p.id).some((s) => s.edge.type !== 'lineage') ? (
+          <p className="muted">删除此人前，请先解除已登记的亲属关系。</p>
+        ) : (
+          <button className="danger" onClick={() => remove(p)}>
+            <Trash2 />
+            删除此条目
+          </button>
+        ))}
     </>
   )
 }
 function Editor({ initial, index, save, cancel }) {
+  const positions = useRef(initial.partners.map((a) => partnerEntry(initial, a)))
   const [p, set] = useState(structuredClone(initial)),
     [q, query] = useState(''),
     [picking, pick] = useState(false)
@@ -372,14 +381,17 @@ function Editor({ initial, index, save, cancel }) {
   function change(i, change) {
     const partners = p.partners.slice()
     if (change) partners[i] = { ...partners[i], ...change }
-    else partners.splice(i, 1)
+    else {
+      partners.splice(i, 1)
+      positions.current.splice(i, 1)
+    }
     set({ ...p, partners })
   }
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        save({ ...p, name: p.name.trim() })
+        save({ ...p, name: p.name.trim() }, positions.current)
       }}
     >
       <div className="pair">
@@ -553,8 +565,8 @@ function App() {
   )
   const ThemeIcon = themes.find(([key]) => key === theme)[2]
   const book = state?.book,
-    index = useMemo(() => indexRows(book?.rows || []), [book])
-  const stats = useMemo(() => analyze(book?.rows || []), [book])
+    index = useMemo(() => indexRows(book?.rows || [], book?.relations), [book])
+  const stats = useMemo(() => analyze(book?.rows || [], book?.relations), [book])
   useEffect(() => {
     request('/api/book')
       .then((data) => {
@@ -610,6 +622,14 @@ function App() {
   const person = tab === 7 && index.ids.get(preset.person)
   const editArchive = (section, item, after) => setModal({ ...archiveAction(section, item), after })
   const show = (p) => setModal({ kind: '族人详情', p })
+  const change = (p, original, partner) =>
+    setModal({
+      kind: original ? '编辑关系' : partner ? '关联配偶档案' : '登记亲属',
+      p,
+      original,
+      partner,
+      relation: true,
+    })
   const kin = (p) => setModal({ kind: '查亲缘', pair: [p.id, ''] })
   const edit = (p) => setModal({ kind: index.ids.has(p.id) ? '编辑族人' : '新增族人', edit: p })
   const add = () => edit(blank())
@@ -651,9 +671,12 @@ function App() {
       spin(false)
     }
   }
-  async function put(p) {
+  async function put(p, positions) {
     const rows = index.ids.has(p.id) ? book.rows.map((a) => (a.id === p.id ? p : a)) : [...book.rows, p]
-    if (await save({ ...book, rows })) show(p)
+    const next = { ...book, rows }
+    if (positions && book.relations && index.ids.has(p.id))
+      next.relations = reindexEntries(book.relations, index.ids.get(p.id), p, positions)
+    if (await save(next)) show(p)
   }
   const remove = (p) => {
     if (confirm('确认删除 ' + p.name + ' 的条目和附带的配偶记载？可从修谱管理恢复历史版本。'))
@@ -824,7 +847,9 @@ function App() {
           close={close}
           back={modal.returnPair ? () => setModal({ kind: '查亲缘', pair: modal.returnPair }) : null}
         >
-          {modal.section && !readOnly ? (
+          {modal.relation && !readOnly ? (
+            <RelationEditor {...modal} {...{ book, index, save, busy }} done={() => show(modal.p)} />
+          ) : modal.section && !readOnly ? (
             <ArchiveEditor {...modal} {...{ book, index, save, busy, close }} />
           ) : modal.kind === '编辑纪传' && !readOnly ? (
             <StoryEditor p={modal.p} {...{ book, save, busy, close }} />
@@ -857,7 +882,7 @@ function App() {
             <Detail
               readOnly={readOnly}
               p={modal.p}
-              {...{ index, edit, show, focus, read, remove, kin, visit }}
+              {...{ index, edit, show, focus, read, remove, kin, visit, change }}
               source={book.source}
               verify={(p) => put({ ...p, review: '' })}
             />

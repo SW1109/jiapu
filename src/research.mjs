@@ -1,4 +1,5 @@
 import { birthYear, sexKey } from './heritage.mjs'
+import { relationStats } from './relations.mjs'
 export const isAdopted = (p) => p.rank.startsWith('嗣')
 const unnamed = (p) =>
   /^(名讳(不详|待考|未详)|不详|未详|[长次三四五六七八九十之]?[子女])$/.test(p.name.trim())
@@ -32,7 +33,7 @@ export function relationship(index, from, to) {
   }
 }
 
-export function analyze(rows) {
+export function analyze(rows, relations) {
   const generations = new Map(),
     names = new Map()
   for (const p of rows) {
@@ -47,7 +48,9 @@ export function analyze(rows) {
     ['root', '未关联上代', (p) => !p.parent],
     ['bio', '未录生平', (p) => !p.bio.trim()],
   ].map(([id, label, matches]) => ({ id, label, matches, count: rows.filter(matches).length }))
+  const groups = relationStats(relations)
   return {
+    groups,
     checks,
     generations: [...generations].sort(([a], [b]) => a - b),
     partners: rows.reduce((n, p) => n + p.partners.length, 0),
@@ -55,7 +58,7 @@ export function analyze(rows) {
 }
 
 export function filterRows(rows, index, stats, { gen, branch, check, q, sex, decade }) {
-  const test = stats.checks.find((c) => c.id === check)?.matches
+  const test = [...stats.checks, ...stats.groups].find((c) => c.id === check)?.matches
   const matches = rows.filter(
     (p) =>
       (!gen || p.gen === gen) &&
