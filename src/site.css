@@ -2194,6 +2194,18 @@ header nav {
   }
   header nav button {
     font-size: clamp(11px, 3vw, 12px);
+    position: relative;
+  }
+  header nav .navBadge {
+    position: absolute;
+    top: 4px;
+    right: max(4px, calc(50% - 22px));
+    margin-left: 0;
+    padding: 2px 5px;
+    font-size: 10px;
+    min-width: 16px;
+    text-align: center;
+    box-shadow: 0 0 0 1.5px var(--paper);
   }
   .treeActions .changeChart span {
     display: inline;
