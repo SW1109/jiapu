@@ -10,15 +10,19 @@ import { parseBook, itemsOf } from './src/book.mjs'
 const here = fileURLToPath(new URL('.', import.meta.url)),
   root = resolve(here, 'dist'),
   dir = resolve(here, process.env.DATA_DIR || 'data')
-const readOnly = process.env.READ_ONLY === '1'
+const forceReadOnly = process.env.READ_ONLY === '1'
 const host = process.env.HOST_IP || '127.0.0.1',
   port = Number(process.env.PORT || 4177),
-  password = process.env.BOOK_PASSWORD
+  password = process.env.BOOK_PASSWORD,
+  adminPassword = process.env.ADMIN_PASSWORD
+const dual = process.env.JIAPU_DUAL_AUTH === '1'
+if (dual && (!password || password.length < 12 || !adminPassword || adminPassword.length < 12 || password === adminPassword))
+  throw Error('请设置两个不同的访问密码，每个至少 12 位')
 if (host !== '127.0.0.1' && (!password || password.length < 12))
   throw Error('开放网络访问前请设置至少 12 位的 BOOK_PASSWORD')
 mkdirSync(dir, { recursive: true })
-const db = new DatabaseSync(resolve(dir, 'family.sqlite'), { readOnly })
-if (!readOnly)
+const db = new DatabaseSync(resolve(dir, 'family.sqlite'), { readOnly: forceReadOnly })
+if (!forceReadOnly)
   db.exec('CREATE TABLE IF NOT EXISTS editions(rev INTEGER PRIMARY KEY, time INTEGER, body TEXT)')
 const latest = () => db.prepare('SELECT * FROM editions ORDER BY rev DESC LIMIT 1').get()
 const store = (book, rev, pdf) => {
@@ -79,6 +83,9 @@ if (process.argv[2] === '--import') {
     '.woff2': 'font/woff2',
   }
   const hash = (x) => createHash('sha256').update(x).digest()
+  const login = (name, secret) => hash('Basic ' + Buffer.from(name + ':' + secret).toString('base64'))
+  const family = password && login('family', password)
+  const admin = dual && !forceReadOnly && login('admin', adminPassword)
   createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader(
@@ -94,13 +101,10 @@ if (process.argv[2] === '--import') {
       const url = new URL(req.url, 'http://localhost')
       if (!password && !['localhost', '127.0.0.1'].includes(req.headers.host?.split(':')[0]))
         return send('无权访问', 403)
-      if (
-        password &&
-        !timingSafeEqual(
-          hash(req.headers.authorization || ''),
-          hash('Basic ' + Buffer.from('family:' + password).toString('base64')),
-        )
-      ) {
+      const credentials = hash(req.headers.authorization || '')
+      const isAdmin = admin && timingSafeEqual(credentials, admin)
+      const readOnly = forceReadOnly || (dual && !isAdmin)
+      if (password && !isAdmin && !timingSafeEqual(credentials, family)) {
         res.setHeader('WWW-Authenticate', 'Basic realm="Family", charset="UTF-8"')
         return send('请登录', 401)
       }

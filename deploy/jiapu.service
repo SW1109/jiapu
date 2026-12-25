@@ -1,0 +1,24 @@
+[Unit]
+Description=Jiapu family archive
+After=network.target
+
+[Service]
+Type=simple
+User=jiapu
+Group=jiapu
+WorkingDirectory=/opt/jiapu/current
+EnvironmentFile=/etc/jiapu/credentials
+Environment=JIAPU_DUAL_AUTH=1 HOST_IP=127.0.0.1 PORT=4177 DATA_DIR=/var/lib/jiapu
+ExecStartPre=/opt/jiapu/current/bin/node deploy/data.mjs check /var/lib/jiapu
+ExecStart=/opt/jiapu/current/bin/node server.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+ReadOnlyPaths=/opt/jiapu
+
+[Install]
+WantedBy=multi-user.target

@@ -17,6 +17,7 @@ test('隔离库验证版本冲突、授权、只读和历史访问限制', async
         PORT: '0',
         HOST_IP: '127.0.0.1',
         BOOK_PASSWORD: '',
+        JIAPU_DUAL_AUTH: '0',
         READ_ONLY: '0',
         ...opts,
       },
@@ -63,4 +64,19 @@ test('隔离库验证版本冲突、授权、只读和历史访问限制', async
   for (const endpoint of ['/api/history', '/api/book?rev=1'])
     assert.equal((await fetch(readonly + endpoint, { headers })).status, 403)
   assert.equal((await fetch(readonly + '/api/book', { ...options, headers })).status, 403)
+  const admin = randomBytes(18).toString('hex')
+  const config = { JIAPU_DUAL_AUTH: '1', ADMIN_PASSWORD: admin, BOOK_PASSWORD: pass }
+  const hosted = await launch(config)
+  const login = (name, key) => ({ Authorization: 'Basic ' + Buffer.from(name + ':' + key).toString('base64') })
+  const adminHeaders = login('admin', admin)
+  for (const bad of [login('admin', pass), login('family', admin), {}])
+    assert.equal((await fetch(hosted + '/api/book', { headers: bad })).status, 401)
+  const access = async (h) => (await (await fetch(hosted + '/api/book', { headers: h })).json()).readOnly
+  assert.equal(await access(adminHeaders), false)
+  assert.equal(await access(headers), true)
+  assert.equal((await fetch(hosted + '/api/history', { headers })).status, 403)
+  assert.equal((await fetch(hosted + '/api/history', { headers: adminHeaders })).status, 200)
+  const locked = await launch({ ...config, READ_ONLY: '1' })
+  assert.equal((await fetch(locked + '/api/book', { headers: adminHeaders })).status, 401)
+  assert.equal((await (await fetch(locked + '/api/book', { headers })).json()).readOnly, true)
 })
